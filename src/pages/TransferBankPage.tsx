@@ -492,7 +492,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
             </div>
 
             <label className="flex items-center justify-between rounded-xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-3.5 py-2.5 text-xs text-zinc-600 cursor-pointer">
-              <span>Simulate Network Delay</span>
+              <span>Network Delay</span>
               <input
                 type="checkbox"
                 checked={simulateFailure}
@@ -884,9 +884,9 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
                       setShowBankPicker(false);
                       setBankSearch('');
                     }}
-                    className="w-full py-3 flex items-center justify-between text-left hover:bg-zinc-50 px-1"
+                    className="w-full py-3 flex items-center text-left hover:bg-zinc-50 px-1"
                   >
-                    <div className="flex items-center gap-3 min-w-0 pr-2">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <BankAvatarBadge
                         bankName={bank.name}
                         logo={bank.logo}
@@ -898,9 +898,6 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
                         {bank.name}
                       </span>
                     </div>
-                    <span className="text-xs font-mono text-[#00B875] tabular-nums shrink-0">
-                      {bank.code}
-                    </span>
                   </button>
                 ))}
             </div>
@@ -914,7 +911,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
           <div className="w-full max-w-md rounded-3xl bg-white p-5 text-[#111827] max-h-[75vh] flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-bold">
-                Bank Network Monitor (Simulated)
+                Bank Network Monitor
               </h3>
               <button
                 type="button"

@@ -6,12 +6,14 @@ import {
   CheckCheck,
   ChevronRight,
   Copy,
+  Download,
   Gauge,
   Info,
   Lock,
   Moon,
   RotateCcw,
   ShieldCheck,
+  Smartphone,
   Sun,
   X,
 } from 'lucide-react';
@@ -24,6 +26,11 @@ import {
   UserProfile,
 } from '../types/opay';
 import {maskEmailDisplay, maskPhoneDisplay} from '../utils/format';
+import {
+  detectBiometricPlatform,
+  enrollDeviceBiometrics,
+} from '../services/biometricService';
+import {usePWAInstall} from '../hooks/usePWAInstall';
 import {PWAInstallButton} from '../components/PWAInstallBanner';
 
 interface ProfileAndSettingsProps {
@@ -32,6 +39,7 @@ interface ProfileAndSettingsProps {
   onBack: () => void;
   onUpdateProfile: (next: UserProfile) => Promise<void>;
   onUpdateSettings: (next: AppSettings) => Promise<void>;
+  onUpdateUserState: (next: PersistedUserState) => Promise<void>;
   onMarkNotificationsRead: (id?: string) => Promise<void>;
   onOpenTransaction: (tx: TransactionRecord) => void;
   onResetDemoData: () => Promise<void>;
@@ -44,11 +52,14 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   onBack,
   onUpdateProfile,
   onUpdateSettings,
+  onUpdateUserState,
   onMarkNotificationsRead,
   onOpenTransaction,
   onResetDemoData,
   onSignOut,
 }) => {
+  const biometricPlatform = detectBiometricPlatform();
+  const {isInstallable, isInstalled, install: installPwa} = usePWAInstall();
   const [editField, setEditField] = useState<
     null | 'nickname' | 'email' | 'address' | 'pin' | 'password'
   >(null);
@@ -57,6 +68,32 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   const [notifFilter, setNotifFilter] = useState<
     'All' | AppNotification['category']
   >('All');
+  const [apkInfo, setApkInfo] = useState<{
+    available: boolean;
+    downloadUrl?: string;
+    sizeBytes?: number;
+  }>({available: false});
+  const [showApkModal, setShowApkModal] = useState(false);
+
+  React.useEffect(() => {
+    if (route !== 'settings') return;
+    let active = true;
+    fetch('/api/android-apk/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.available) {
+          setApkInfo({
+            available: true,
+            downloadUrl: data.downloadUrl,
+            sizeBytes: data.sizeBytes,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [route]);
 
   const notifyStatus = (msg: string) => {
     setStatusMsg(msg);
@@ -166,7 +203,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                         ...p,
                         tier: (p.tier + 1) as 1 | 2 | 3,
                       });
-                      notifyStatus(`Simulated KYC upgraded to Tier ${p.tier + 1}!`);
+                      notifyStatus(`KYC upgraded to Tier ${p.tier + 1}!`);
                     }}
                     className="rounded-full bg-rose-50 text-rose-500 border border-rose-200 text-xs font-bold px-2.5 py-0.5"
                   >
@@ -427,7 +464,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
 
           <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3 text-xs">
             <h2 className="text-sm font-bold text-[#111827]">
-              Educational Security Checklist
+              Security Checklist
             </h2>
             <div className="flex items-center justify-between py-1">
               <span className="text-zinc-600">4-Digit Payment PIN</span>
@@ -529,11 +566,11 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
 
           {(
             [
-              {key: 'biometricLogin', label: 'Face ID / Biometric Login'},
+              {key: 'biometricLogin', label: `${biometricPlatform.label} Login`},
               {key: 'biometricPayment', label: 'Biometric Payment Confirmation'},
               {key: 'pushTransactionAlerts', label: 'Transaction Notifications'},
               {key: 'pushPromoAlerts', label: 'Promotional Offers & Bonuses'},
-              {key: 'smsAlerts', label: 'Simulated SMS Alerts'},
+              {key: 'smsAlerts', label: 'SMS Alerts'},
               {key: 'privacyMaskDetails', label: 'Mask Sensitive Profile Details'},
             ] as const
           ).map((toggle) => (
@@ -547,9 +584,55 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               </span>
               <input
                 type="checkbox"
-                checked={s[toggle.key]}
+                checked={
+                  toggle.key === 'biometricLogin'
+                    ? Boolean(s.biometricLogin && p.biometricCredentialId)
+                    : s[toggle.key]
+                }
                 onChange={async (e) => {
-                  await onUpdateSettings({...s, [toggle.key]: e.target.checked});
+                  const checked = e.target.checked;
+                  if (toggle.key === 'biometricLogin') {
+                    if (checked) {
+                      const res = await enrollDeviceBiometrics(userState);
+                      if (!res.ok || !res.credentialId) {
+                        notifyStatus(
+                          res.error ??
+                            `Could not enable ${biometricPlatform.label} on this device.`
+                        );
+                        return;
+                      }
+                      await onUpdateUserState({
+                        ...userState,
+                        profile: {
+                          ...p,
+                          faceIdEnabled: true,
+                          biometricCredentialId: res.credentialId,
+                          biometricType: res.kind ?? biometricPlatform.kind,
+                        },
+                        settings: {
+                          ...s,
+                          biometricLogin: true,
+                        },
+                      });
+                      notifyStatus(`${biometricPlatform.label} enabled for login.`);
+                    } else {
+                      await onUpdateUserState({
+                        ...userState,
+                        profile: {
+                          ...p,
+                          faceIdEnabled: false,
+                          biometricCredentialId: undefined,
+                        },
+                        settings: {
+                          ...s,
+                          biometricLogin: false,
+                        },
+                      });
+                      notifyStatus(`${biometricPlatform.label} login disabled.`);
+                    }
+                    return;
+                  }
+                  await onUpdateSettings({...s, [toggle.key]: checked});
                   notifyStatus('Preferences saved locally.');
                 }}
                 className="accent-[#00B875] w-4 h-4"
@@ -564,7 +647,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
             <div className="flex items-center gap-2.5">
               <Info className="w-4 h-4 text-[#00A86B]" />
               <div>
-                <p className="text-sm font-bold text-[#111827]">OPay Mobile PWA</p>
+                <p className="text-sm font-bold text-[#111827]">OPay Mobile App</p>
                 <p className="text-[11px] text-zinc-500">
                   Offline-ready · Secure local storage
                 </p>
@@ -572,6 +655,39 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
             </div>
             <PWAInstallButton />
           </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              if (apkInfo.available && apkInfo.downloadUrl) {
+                const link = document.createElement('a');
+                link.href = apkInfo.downloadUrl;
+                link.download = 'OPay.apk';
+                link.click();
+                notifyStatus('Downloading OPay.apk...');
+                return;
+              }
+              if (isInstallable) {
+                const ok = await installPwa();
+                if (ok) {
+                  notifyStatus('App installed to your device.');
+                  return;
+                }
+              }
+              setShowApkModal(true);
+            }}
+            className="w-full h-11 rounded-xl bg-[#E7FBF2] hover:bg-[#D5F5E7] text-xs font-bold text-[#008A54] flex items-center justify-between px-3.5 transition"
+          >
+            <span className="flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-[#00B875]" />
+              <span>
+                {apkInfo.available
+                  ? 'Download & Install Android APK'
+                  : 'Install Android App (APK / WebAPK)'}
+              </span>
+            </span>
+            <Download className="w-4 h-4 text-[#00B875]" />
+          </button>
 
           <button
             type="button"
@@ -585,6 +701,66 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
             <span>Reset Default Data</span>
           </button>
         </div>
+
+        {showApkModal && (
+          <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-200 p-5 text-[#111827] shadow-2xl space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 text-[#00B875]" />
+                  <h3 className="text-base font-bold">Install Android App</h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close Android APK guide"
+                  onClick={() => setShowApkModal(false)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/25 p-3.5 text-xs text-[#008A54] leading-relaxed">
+                {isInstalled
+                  ? 'OPay is already installed as a standalone app on this device.'
+                  : 'On Android Chrome, tap the browser menu (⋮) → "Install app" to install OPay as a signed WebAPK directly onto your home screen and app drawer.'}
+              </div>
+
+              <div className="rounded-2xl bg-[#F4F5F7] p-3.5 space-y-1.5 text-xs text-zinc-600">
+                <p className="font-bold text-[#111827]">
+                  Want a downloadable .apk file?
+                </p>
+                <p className="leading-relaxed">
+                  Package your deployed app URL using PWABuilder or Capacitor to generate a signed Android APK, then place it at{' '}
+                  <code className="font-mono text-[#111827]">public/opay.apk</code>{' '}
+                  (or set <code className="font-mono text-[#111827]">ANDROID_APK_URL</code>) so this button downloads it directly.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(window.location.origin);
+                    notifyStatus('App URL copied.');
+                    setShowApkModal(false);
+                  }}
+                  className="flex-1 h-11 rounded-full bg-[#F4F5F7] text-xs font-bold text-[#111827] flex items-center justify-center gap-1.5"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy App URL</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowApkModal(false)}
+                  className="flex-1 h-11 rounded-full bg-[#00B875] text-xs font-bold text-white"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <button
           type="button"

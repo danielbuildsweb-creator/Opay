@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'OPay Educational Simulator',
+          name: 'OPay Mobile Banking',
           short_name: 'OPay',
           description:
-            'Interactive OPay mobile banking and bill payment educational simulator PWA.',
+            'Interactive OPay mobile banking and bill payment PWA.',
           theme_color: '#141516',
           background_color: '#00B86B',
           display: 'standalone',

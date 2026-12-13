@@ -2,7 +2,7 @@ import {
   fetchNigerianBankLogos,
   mergeBankLogos,
   type NigerianBankLogoEntry,
-} from './bankLogos';
+} from './bankLogos.ts';
 
 export const MONNIFY_SANDBOX_BASE_URL = 'https://sandbox.monnify.com';
 export const MONNIFY_LIVE_BASE_URL = 'https://api.monnify.com';

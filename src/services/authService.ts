@@ -66,7 +66,7 @@ export function verifyLoginPassword(
     return {ok: false, error: 'Enter your 6-digit login password.'};
   }
   if (user.profile.password6 !== passwordAttempt) {
-    return {ok: false, error: 'Incorrect 6-digit password. Try 123456 for test login.'};
+    return {ok: false, error: 'Incorrect 6-digit password. Please try again.'};
   }
   return {ok: true};
 }

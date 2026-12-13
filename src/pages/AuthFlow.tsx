@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Fingerprint,
   HelpCircle,
   ScanFace,
   ShieldCheck,
@@ -11,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import {AuthScreen, PersistedUserState} from '../types/opay';
-import {maskPhoneDisplay} from '../utils/format';
+import {maskPhoneDisplay, normalizeAccountDigits} from '../utils/format';
 import {
   createRegisteredUser,
   generateSimulatedOtp,
@@ -19,13 +20,19 @@ import {
   validateRegistrationInput,
   verifyLoginPassword,
 } from '../services/authService';
+import {
+  detectBiometricPlatform,
+  enrollDeviceBiometrics,
+  isPlatformBiometricsSupported,
+  verifyDeviceBiometrics,
+} from '../services/biometricService';
 import {CbnNdicFooter, OPayMark, OPayWordmark} from '../components/OPayLogo';
 import {NumericKeypad} from '../components/NumericKeypad';
 
 interface AuthFlowProps {
   screen: AuthScreen;
   allUsers: PersistedUserState[];
-  activeUser: PersistedUserState;
+  activeUser: PersistedUserState | null;
   onChangeScreen: (screen: AuthScreen) => void;
   onAuthenticated: (user: PersistedUserState) => void;
   onRegisterUser: (user: PersistedUserState) => Promise<void>;
@@ -43,14 +50,21 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   onUpdateUser,
   onSelectUser,
 }) => {
+  const biometricPlatform = detectBiometricPlatform();
+  const [biometricsSupported, setBiometricsSupported] = useState(false);
+
   // Login states
-  const [loginMethod, setLoginMethod] = useState<'face' | 'password'>(
-    activeUser.profile.faceIdEnabled ? 'face' : 'password'
+  const hasEnrolledBiometrics = Boolean(
+    activeUser?.profile.faceIdEnabled && activeUser?.profile.biometricCredentialId
   );
+  const [loginMethod, setLoginMethod] = useState<'biometric' | 'password'>(
+    hasEnrolledBiometrics ? 'biometric' : 'password'
+  );
+  const [loginPhoneInput, setLoginPhoneInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [showKeypad, setShowKeypad] = useState(false);
   const [showPassDigits, setShowPassDigits] = useState(false);
-  const [faceScanning, setFaceScanning] = useState(false);
+  const [biometricScanning, setBiometricScanning] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
@@ -65,12 +79,14 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   const [regPass, setRegPass] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
   const [regPin, setRegPin] = useState('');
+  const [enableBiometricOnReg, setEnableBiometricOnReg] = useState(true);
   const [regOtpSent, setRegOtpSent] = useState<string | null>(null);
   const [regOtpInput, setRegOtpInput] = useState('');
   const [regError, setRegError] = useState<string | null>(null);
+  const [regSubmitting, setRegSubmitting] = useState(false);
 
   // Forgot password state
-  const [fpPhone, setFpPhone] = useState(activeUser.profile.phone);
+  const [fpPhone, setFpPhone] = useState(activeUser?.profile.phone ?? '');
   const [fpOtpSent, setFpOtpSent] = useState<string | null>(null);
   const [fpOtpInput, setFpOtpInput] = useState('');
   const [fpNewPass, setFpNewPass] = useState('');
@@ -78,32 +94,84 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   const [fpMessage, setFpMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    isPlatformBiometricsSupported().then((supported) => {
+      if (active) setBiometricsSupported(supported);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setLoginMethod(
+      activeUser?.profile.faceIdEnabled && activeUser?.profile.biometricCredentialId
+        ? 'biometric'
+        : 'password'
+    );
+    if (activeUser?.profile.phone) {
+      setFpPhone(activeUser.profile.phone);
+    }
+  }, [
+    activeUser?.profile.phone,
+    activeUser?.profile.faceIdEnabled,
+    activeUser?.profile.biometricCredentialId,
+  ]);
+
+  useEffect(() => {
     if (screen === 'splash') {
       const timer = setTimeout(() => {
-        onChangeScreen('login');
+        onChangeScreen(allUsers.length > 0 ? 'login' : 'onboarding');
       }, 1100);
       return () => clearTimeout(timer);
     }
-  }, [screen, onChangeScreen]);
+  }, [screen, allUsers.length, onChangeScreen]);
 
-  const handleFaceVerify = () => {
+  const handleBiometricVerify = async () => {
+    if (!activeUser) {
+      setAuthError('Create or select an account first.');
+      return;
+    }
     setAuthError(null);
-    setFaceScanning(true);
-    setTimeout(() => {
-      setFaceScanning(false);
+    setBiometricScanning(true);
+    const res = await verifyDeviceBiometrics(activeUser);
+    setBiometricScanning(false);
+    if (res.ok) {
       onAuthenticated(activeUser);
-    }, 650);
+    } else {
+      setAuthError(
+        res.error ??
+          `${biometricPlatform.label} verification failed. Use your 6-digit password.`
+      );
+    }
   };
 
   const handlePasswordLogin = (attempt = passwordInput) => {
-    const res = verifyLoginPassword(activeUser, attempt);
+    let targetUser = activeUser;
+
+    if (!targetUser) {
+      const cleanDigits = normalizeAccountDigits(loginPhoneInput);
+      if (cleanDigits.length !== 10) {
+        setAuthError('Enter your registered 10 or 11 digit phone number.');
+        return;
+      }
+      targetUser =
+        allUsers.find((u) => u.profile.phone === cleanDigits) ?? null;
+      if (!targetUser) {
+        setAuthError('No account found for this phone number. Create an account first.');
+        return;
+      }
+    }
+
+    const res = verifyLoginPassword(targetUser, attempt);
     if (!res.ok) {
       setAuthError(res.error ?? 'Invalid password');
       return;
     }
     setAuthError(null);
     setPasswordInput('');
-    onAuthenticated(activeUser);
+    onSelectUser(targetUser);
+    onAuthenticated(targetUser);
   };
 
   const handleKeypadDigit = (digit: string) => {
@@ -111,7 +179,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     const next = passwordInput + digit;
     setPasswordInput(next);
     setAuthError(null);
-    if (next.length === 6) {
+    if (next.length === 6 && activeUser) {
       setTimeout(() => {
         const res = verifyLoginPassword(activeUser, next);
         if (res.ok) {
@@ -137,10 +205,10 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       return;
     }
     const existing = allUsers.find(
-      (u) => u.profile.phone === regPhone.replace(/\D/g, '').slice(-10)
+      (u) => u.profile.phone === normalizeAccountDigits(regPhone)
     );
     if (existing) {
-      setRegError('An account with this phone number already exists locally.');
+      setRegError('An account with this phone number already exists on this device.');
       return;
     }
     setRegError(null);
@@ -153,19 +221,42 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       setRegError('Enter the 6-digit OTP shown above.');
       return;
     }
-    const newUser = createRegisteredUser({
+    setRegSubmitting(true);
+    let newUser = createRegisteredUser({
       phone: regPhone,
       fullName: regName,
       email: regEmail,
       password6: regPass,
       pin4: regPin,
     });
+
+    if (enableBiometricOnReg && biometricsSupported) {
+      const bio = await enrollDeviceBiometrics(newUser);
+      if (bio.ok && bio.credentialId) {
+        newUser = {
+          ...newUser,
+          profile: {
+            ...newUser.profile,
+            faceIdEnabled: true,
+            biometricCredentialId: bio.credentialId,
+            biometricType: bio.kind ?? biometricPlatform.kind,
+          },
+          settings: {
+            ...newUser.settings,
+            biometricLogin: true,
+          },
+        };
+      }
+    }
+
     await onRegisterUser(newUser);
+    setRegSubmitting(false);
+    onSelectUser(newUser);
     onAuthenticated(newUser);
   };
 
   const handleSendFpOtp = () => {
-    const clean = fpPhone.replace(/\D/g, '').slice(-10);
+    const clean = normalizeAccountDigits(fpPhone);
     const target = allUsers.find((u) => u.profile.phone === clean);
     if (!target) {
       setAuthError('Phone number not found.');
@@ -181,7 +272,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       setAuthError('Invalid OTP code.');
       return;
     }
-    const clean = fpPhone.replace(/\D/g, '').slice(-10);
+    const clean = normalizeAccountDigits(fpPhone);
     const target = allUsers.find((u) => u.profile.phone === clean);
     if (!target) {
       setAuthError('Account not found.');
@@ -194,7 +285,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     }
     await onUpdateUser(res.nextUser);
     onSelectUser(res.nextUser);
-    setFpMessage('Password updated locally. You can log in now.');
+    setFpMessage('Password updated. You can log in now.');
     setTimeout(() => {
       setFpOtpSent(null);
       setFpOtpInput('');
@@ -205,6 +296,9 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       onChangeScreen('login');
     }, 900);
   };
+
+  const BiometricIcon =
+    biometricPlatform.kind === 'face' ? ScanFace : Fingerprint;
 
   if (screen === 'splash') {
     return (
@@ -227,7 +321,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
         <div className="flex flex-col items-center gap-2">
           <div className="w-6 h-6 rounded-full border-2 border-[#1B1464]/30 border-t-[#1B1464] animate-spin" />
           <span className="text-[11px] font-semibold text-[#1B1464]/80">
-            Educational PWA Simulator
+            OPay Mobile Banking
           </span>
         </div>
       </div>
@@ -238,15 +332,15 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     const slides = [
       {
         title: 'We are Beyond Banking',
-        desc: 'Explore instant transfers, savings, and utility payments in a safe, local educational fintech sandbox.',
+        desc: 'Explore instant transfers, savings, loans, and utility payments with OPay.',
       },
       {
-        title: 'Zero-Fee OPay Transfers',
-        desc: 'Practice account-name enquiries, Payment PIN authorization, and downloadable receipts with no real money.',
+        title: 'Fast & Secure Sign In',
+        desc: `Sign in securely with your 6-digit password, Android Fingerprint, or iPhone Face ID.`,
       },
       {
         title: 'Grow Savings with OWealth',
-        desc: 'Inspect daily interest calculations, SafeBox, Targets, and offline-first IndexedDB persistence.',
+        desc: 'Manage daily interest, SafeBox, Targets, and offline-ready account persistence.',
       },
     ];
     const current = slides[slideIdx];
@@ -301,7 +395,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               onClick={() => onChangeScreen('register')}
               className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
-              Create Sandbox Account
+              Create Account
             </button>
           )}
           <button
@@ -309,7 +403,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
             onClick={() => onChangeScreen('login')}
             className="w-full h-11 rounded-full bg-[#F4F5F7] text-[#111827] font-semibold text-sm"
           >
-            Log in to Demo Account
+            Log in to Account
           </button>
         </div>
       </div>
@@ -333,7 +427,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
         </div>
 
         <div className="rounded-xl bg-[#E7FBF2] border border-[#00B875]/30 px-3.5 py-2.5 text-xs text-[#008A54] mb-4">
-          Your profile starts with ₦10,000.00 OWealth funds stored securely in browser storage.
+          Your profile starts with ₦10,000.00 OWealth balance stored securely on your device.
         </div>
 
         <form onSubmit={handleCompleteRegistration} className="space-y-3.5 flex-1">
@@ -360,7 +454,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               type="text"
               value={regName}
               onChange={(e) => setRegName(e.target.value)}
-              placeholder="CHINONSO BRIGHT OKAFOR"
+              placeholder="Enter your full name"
               className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] placeholder:text-zinc-400 border border-zinc-200 focus:border-[#00B875] outline-none"
             />
           </div>
@@ -374,7 +468,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               type="email"
               value={regEmail}
               onChange={(e) => setRegEmail(e.target.value)}
-              placeholder="student@example.com"
+              placeholder="you@example.com"
               className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] placeholder:text-zinc-400 border border-zinc-200 focus:border-[#00B875] outline-none"
             />
           </div>
@@ -391,7 +485,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 maxLength={6}
                 value={regPass}
                 onChange={(e) => setRegPass(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
+                placeholder="••••••"
                 className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
               />
             </div>
@@ -406,7 +500,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 maxLength={6}
                 value={regConfirm}
                 onChange={(e) => setRegConfirm(e.target.value.replace(/\D/g, ''))}
-                placeholder="123456"
+                placeholder="••••••"
                 className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
               />
             </div>
@@ -423,15 +517,30 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               maxLength={4}
               value={regPin}
               onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
-              placeholder="1234"
+              placeholder="••••"
               className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
             />
           </div>
 
+          {biometricsSupported && (
+            <label className="flex items-center justify-between rounded-xl bg-white border border-zinc-200 px-3.5 py-2.5 text-xs cursor-pointer">
+              <span className="flex items-center gap-2 font-medium text-[#111827]">
+                <BiometricIcon className="w-4 h-4 text-[#00B875]" />
+                <span>{biometricPlatform.enrollButtonLabel} on this device</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={enableBiometricOnReg}
+                onChange={(e) => setEnableBiometricOnReg(e.target.checked)}
+                className="accent-[#00B875] w-4 h-4"
+              />
+            </label>
+          )}
+
           {regOtpSent && (
             <div className="rounded-xl bg-white border border-[#00B875]/40 p-3.5 space-y-2">
               <p className="text-xs text-[#008A54] font-semibold">
-                Simulated SMS OTP: <span className="font-mono text-sm tracking-widest">{regOtpSent}</span>
+                SMS OTP: <span className="font-mono text-sm tracking-widest">{regOtpSent}</span>
               </p>
               <input
                 type="text"
@@ -455,14 +564,15 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               onClick={handleSendRegOtp}
               className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
-              Send Simulated OTP
+              Send OTP
             </button>
           ) : (
             <button
               type="submit"
-              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
+              disabled={regSubmitting}
+              className="w-full h-12 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-bold text-sm"
             >
-              Verify OTP &amp; Create Account
+              {regSubmitting ? 'Creating Account...' : 'Verify OTP & Create Account'}
             </button>
           )}
         </form>
@@ -496,6 +606,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               type="tel"
               value={fpPhone}
               onChange={(e) => setFpPhone(e.target.value)}
+              placeholder="08012345678"
               className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 outline-none tabular-nums"
             />
           </div>
@@ -506,12 +617,12 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               onClick={handleSendFpOtp}
               className="w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
-              Request Simulated OTP
+              Request OTP
             </button>
           ) : (
             <>
               <div className="rounded-xl bg-white border border-[#00B875]/40 p-3 text-xs text-[#008A54]">
-                Simulated OTP Code: <strong className="font-mono text-sm">{fpOtpSent}</strong>
+                OTP Code: <strong className="font-mono text-sm">{fpOtpSent}</strong>
               </div>
               <input
                 type="text"
@@ -561,7 +672,135 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     );
   }
 
-  // LOGIN SCREEN
+  // LOGIN SCREEN (handles both fresh visitor with no account and returning user)
+  if (!activeUser) {
+    return (
+      <div className="grow shrink-0 bg-white text-[#111827] flex flex-col justify-between">
+        <div className="px-5 pt-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => onChangeScreen('onboarding')}
+            className="text-xs text-zinc-500 hover:text-[#111827]"
+          >
+            Tour
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowHelpModal(true)}
+            className="text-sm font-semibold text-[#00B875] hover:underline min-h-[36px] px-2"
+          >
+            Help
+          </button>
+        </div>
+
+        <div className="px-6 flex-1 flex flex-col items-center justify-center -mt-4">
+          <OPayWordmark size="md" />
+          <h1 className="mt-5 text-lg font-extrabold text-[#111827]">
+            Sign In to Your Account
+          </h1>
+          <p className="mt-1 text-xs text-zinc-500 text-center max-w-xs">
+            Enter your phone number and 6-digit password, or create a new OPay account.
+          </p>
+
+          <div className="w-full max-w-sm mt-6 space-y-3">
+            <input
+              type="tel"
+              inputMode="tel"
+              aria-label="Phone Number"
+              value={loginPhoneInput}
+              onChange={(e) => {
+                setLoginPhoneInput(e.target.value);
+                setAuthError(null);
+              }}
+              placeholder="Phone Number (e.g. 08012345678)"
+              className="w-full h-12 rounded-xl bg-[#F4F5F7] px-4 text-sm text-[#111827] placeholder:text-zinc-400 border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
+            />
+
+            <div className="flex items-center justify-between h-12 rounded-xl bg-[#F4F5F7] px-4 border border-zinc-200 focus-within:border-[#00B875]">
+              <input
+                type={showPassDigits ? 'text' : 'password'}
+                inputMode="numeric"
+                maxLength={6}
+                aria-label="Enter 6-digit Password"
+                value={passwordInput}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '').slice(0, 6);
+                  setPasswordInput(val);
+                  setAuthError(null);
+                }}
+                placeholder="Enter 6-digit Password"
+                className="w-full bg-transparent text-sm text-[#111827] placeholder:text-zinc-400 outline-none tabular-nums"
+              />
+              <button
+                type="button"
+                aria-label={showPassDigits ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassDigits((s) => !s)}
+                className="text-zinc-400 hover:text-[#111827] p-1"
+              >
+                {showPassDigits ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            {authError && (
+              <p className="text-xs text-rose-600 text-center">{authError}</p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handlePasswordLogin()}
+              disabled={passwordInput.length !== 6 || !loginPhoneInput.trim()}
+              className="w-full h-12 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-bold text-sm transition"
+            >
+              Sign In
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAuthError(null);
+                onChangeScreen('register');
+              }}
+              className="w-full h-11 rounded-full bg-[#E7FBF2] text-[#008A54] font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#D5F5E7] transition"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Create Account</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="pb-6 pt-3 flex justify-center">
+          <CbnNdicFooter />
+        </div>
+
+        {showHelpModal && (
+          <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-200 p-5 text-[#111827] shadow-2xl">
+              <div className="flex items-center gap-2 mb-2">
+                <HelpCircle className="w-5 h-5 text-[#00B875]" />
+                <h3 className="text-base font-bold">Help &amp; Account Info</h3>
+              </div>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                Create a new account to get started. Once registered, you can sign in using your 6-digit password, Android Fingerprint, or iPhone Face ID.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowHelpModal(false)}
+                className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Understood</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const initials = activeUser.profile.nickname.slice(0, 2).toUpperCase();
   return (
     <div className="grow shrink-0 bg-white text-[#111827] flex flex-col justify-between">
@@ -601,33 +840,41 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           {activeUser.profile.nickname}({maskPhoneDisplay(activeUser.profile.phone)})
         </p>
 
-        {loginMethod === 'face' ? (
+        {loginMethod === 'biometric' ? (
           <div className="w-full max-w-xs mt-10 flex flex-col items-center">
             <button
               type="button"
-              onClick={handleFaceVerify}
-              aria-label="Verify Face ID"
+              onClick={handleBiometricVerify}
+              aria-label={biometricPlatform.loginButtonLabel}
               className={`w-20 h-20 rounded-2xl flex items-center justify-center transition ${
-                faceScanning
+                biometricScanning
                   ? 'bg-[#E7FBF2] scale-105'
                   : 'bg-[#F4F5F7] hover:bg-[#E7FBF2]'
               }`}
             >
-              <ScanFace
+              <BiometricIcon
                 className={`w-14 h-14 ${
-                  faceScanning ? 'text-[#00B875] animate-pulse' : 'text-zinc-500'
+                  biometricScanning ? 'text-[#00B875] animate-pulse' : 'text-zinc-500'
                 }`}
               />
             </button>
-            <p className="mt-4 text-xs text-zinc-500">
-              {faceScanning ? 'Verifying Face ID...' : 'Click to log in with Face'}
+            <p className="mt-4 text-xs text-zinc-500 text-center">
+              {biometricScanning
+                ? `Verifying ${biometricPlatform.label}...`
+                : biometricPlatform.promptSubtitle}
             </p>
+            {authError && (
+              <p className="mt-2.5 text-xs text-rose-600 text-center">{authError}</p>
+            )}
             <button
               type="button"
-              onClick={handleFaceVerify}
-              className="mt-5 w-48 h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 active:scale-[0.98] transition"
+              onClick={handleBiometricVerify}
+              disabled={biometricScanning}
+              className="mt-5 w-52 h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 active:scale-[0.98] transition"
             >
-              {faceScanning ? 'Verifying...' : 'Verify Face'}
+              {biometricScanning
+                ? 'Verifying...'
+                : `Verify ${biometricPlatform.label}`}
             </button>
           </div>
         ) : (
@@ -670,10 +917,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               </button>
             </div>
 
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-[11px] text-zinc-500">
-                Demo PIN/Pass: <strong className="text-[#111827]">{activeUser.profile.password6}</strong>
-              </span>
+            <div className="mt-2 flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -701,7 +945,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           </div>
         )}
 
-        <div className="mt-7 flex items-center justify-center gap-4 text-xs font-semibold text-[#00B875]">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-[#00B875]">
           <button
             type="button"
             onClick={() => setShowSwitchModal(true)}
@@ -715,11 +959,24 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
             onClick={() => {
               setAuthError(null);
               setShowKeypad(false);
-              setLoginMethod((m) => (m === 'face' ? 'password' : 'face'));
+              setLoginMethod((m) => (m === 'biometric' ? 'password' : 'biometric'));
             }}
             className="hover:underline py-1"
           >
-            {loginMethod === 'face' ? 'Login with Password' : 'Login with Face ID'}
+            {loginMethod === 'biometric'
+              ? 'Login with Password'
+              : biometricPlatform.loginButtonLabel}
+          </button>
+          <span className="text-zinc-300">|</span>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthError(null);
+              onChangeScreen('register');
+            }}
+            className="hover:underline py-1"
+          >
+            Create Account
           </button>
         </div>
       </div>
@@ -743,7 +1000,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#00B875]" />
-                <h3 className="text-base font-bold">Switch Local Account</h3>
+                <h3 className="text-base font-bold">Switch Account</h3>
               </div>
               <button
                 type="button"
@@ -773,7 +1030,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                   <div>
                     <p className="text-sm font-bold">{u.profile.fullName}</p>
                     <p className="text-xs text-zinc-500 tabular-nums">
-                      +234 {u.profile.phone} · Pass: {u.profile.password6}
+                      +234 {maskPhoneDisplay(u.profile.phone)}
                     </p>
                   </div>
                   {u.profile.phone === activeUser.profile.phone && (
@@ -791,7 +1048,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm flex items-center justify-center gap-2"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Register New Account</span>
+              <span>Create New Account</span>
             </button>
           </div>
         </div>
@@ -805,7 +1062,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               <h3 className="text-base font-bold">Help &amp; Account Info</h3>
             </div>
             <p className="text-xs text-zinc-600 leading-relaxed">
-              Welcome to OPay mobile banking secure mode. All balances, transfers, and account records are managed securely.
+              Sign in with your 6-digit password, Android Fingerprint, or iPhone Face ID. You can enroll or manage biometric login anytime in Settings.
             </p>
             <button
               type="button"

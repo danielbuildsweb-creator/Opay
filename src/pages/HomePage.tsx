@@ -581,8 +581,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-200 p-5 text-[#111827] shadow-2xl">
             <h3 className="text-base font-bold">OWealth Autosave Task</h3>
             <p className="mt-2 text-xs text-zinc-600 leading-relaxed">
-              OWealth Autosave task checked in educational mode. Open Wealth to
-              explore OWealth, Targets, SafeBox, and Fixed Savings.
+              OWealth Autosave task checked. Open Wealth to explore OWealth,
+              Targets, SafeBox, and Fixed Savings.
             </p>
             <div className="mt-4 flex gap-2">
               <button

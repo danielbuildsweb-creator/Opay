@@ -1,6 +1,7 @@
 import {
   AppNotification,
   Beneficiary,
+  LoanRecord,
   PersistedUserState,
   TransactionCategory,
   TransactionRecord,
@@ -116,11 +117,11 @@ export function lookupMeterCustomer(
   if (known) {
     return {found: true, customerName: known.customerName, address: known.address};
   }
-  // Deterministic educational fallback for any valid-length non-blocked meter number
+  // Deterministic fallback for any valid-length non-blocked meter number
   return {
     found: true,
-    customerName: 'CHIDI EMMANUEL OKONKWO (DEMO)',
-    address: `14 Simulation Crescent, ${discoName.split(' ')[0]} District`,
+    customerName: 'CHIDI EMMANUEL OKONKWO',
+    address: `14 Crescent Road, ${discoName.split(' ')[0]} District`,
   };
 }
 
@@ -145,8 +146,8 @@ export function lookupSmartcardCustomer(
   }
   return {
     found: true,
-    customerName: 'FOLASHADE GRACE ADELEKE (DEMO)',
-    currentBouquet: `${provider} Active Demo`,
+    customerName: 'FOLASHADE GRACE ADELEKE',
+    currentBouquet: `${provider} Active`,
   };
 }
 
@@ -264,7 +265,7 @@ export function executeSimulatedDebit(
   const ref = generateTransactionRef(now);
   const sessionId = generateSessionId(now);
 
-  // Check simulated failure trigger (e.g. account 8888888888 or explicit flag)
+  // Check failure trigger (e.g. account 8888888888 or explicit flag)
   const shouldFail =
     input.simulateFailure || input.recipientAccount === '8888888888';
 
@@ -468,7 +469,7 @@ export function executeSimulatedCredit(
   state: PersistedUserState,
   amount: number,
   sourceTitle = 'Add Money via Card/Bank',
-  senderName = 'Demo Funding Source'
+  senderName = 'OPay Funding Source'
 ): PersistedUserState {
   if (!Number.isFinite(amount) || amount <= 0) return state;
   const now = new Date();
@@ -488,13 +489,13 @@ export function executeSimulatedCredit(
     status: 'Successful',
     createdAt: nowIso,
     senderName,
-    senderAccount: 'SIM-FUND',
-    senderBank: 'OPay Sandbox',
+    senderAccount: 'OPAY-FUND',
+    senderBank: 'OPay',
     recipientName: state.profile.fullName,
     recipientAccount: state.profile.phone,
     recipientBank: 'OPay',
     paymentMethod: 'OWealth',
-    remark: 'Simulated balance top-up',
+    remark: 'Wallet balance top-up',
   };
   const notif: AppNotification = {
     id: `notif-in-${Date.now()}`,
@@ -628,4 +629,235 @@ export function executeSavingsMove(
       },
     };
   }
+}
+
+export function getLoanCreditSummary(state: PersistedUserState): {
+  maxLimit: number;
+  activePrincipal: number;
+  outstandingBalance: number;
+  availableLimit: number;
+} {
+  const maxLimit =
+    state.profile.tier === 3
+      ? 500000
+      : state.profile.tier === 2
+        ? 200000
+        : 100000;
+  const activeLoans = (state.loans ?? []).filter((l) => l.status === 'Active');
+  const activePrincipal = activeLoans.reduce(
+    (sum, l) => sum + Math.max(0, l.principal - Math.min(l.principal, l.amountRepaid)),
+    0
+  );
+  const outstandingBalance = Number(
+    activeLoans
+      .reduce((sum, l) => sum + Math.max(0, l.totalRepayable - l.amountRepaid), 0)
+      .toFixed(2)
+  );
+  const availableLimit = Math.max(0, Math.round(maxLimit - activePrincipal));
+  return {
+    maxLimit,
+    activePrincipal,
+    outstandingBalance,
+    availableLimit,
+  };
+}
+
+export function executeLoanDisbursement(
+  state: PersistedUserState,
+  amount: number,
+  tenorDays: 30 | 60 | 90
+): {ok: boolean; error?: string; loan?: LoanRecord; nextState: PersistedUserState} {
+  if (!Number.isFinite(amount) || amount < 5000) {
+    return {
+      ok: false,
+      error: 'Minimum loan amount is ₦5,000.00.',
+      nextState: state,
+    };
+  }
+
+  const {availableLimit} = getLoanCreditSummary(state);
+  if (amount > availableLimit) {
+    return {
+      ok: false,
+      error: `Amount exceeds your available credit limit of ₦${availableLimit.toLocaleString('en-NG')}.`,
+      nextState: state,
+    };
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const dueDate = new Date(now.getTime() + tenorDays * 24 * 60 * 60 * 1000);
+  const interest = Math.round(amount * 0.045 * (tenorDays / 30));
+  const totalRepayable = Number((amount + interest).toFixed(2));
+
+  const loan: LoanRecord = {
+    id: `loan-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    provider: 'EaseMoni',
+    principal: amount,
+    interest,
+    totalRepayable,
+    amountRepaid: 0,
+    tenorDays,
+    status: 'Active',
+    createdAt: nowIso,
+    dueAt: dueDate.toISOString(),
+  };
+
+  const tx: TransactionRecord = {
+    id: `tx-loan-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    reference: generateTransactionRef(now),
+    sessionId: generateSessionId(now),
+    title: 'EaseMoni Loan Disbursement',
+    direction: 'in',
+    amount,
+    fee: 0,
+    vat: 0,
+    totalDebited: 0,
+    cashbackEarned: 0,
+    category: 'Loan',
+    status: 'Successful',
+    createdAt: nowIso,
+    senderName: 'EaseMoni Credit',
+    senderAccount: 'EASEMONI-LN',
+    senderBank: 'EaseMoni',
+    recipientName: state.profile.fullName,
+    recipientAccount: state.profile.phone,
+    recipientBank: 'OPay',
+    paymentMethod: 'OWealth',
+    remark: `${tenorDays}-day EaseMoni loan disbursement`,
+  };
+
+  const notif: AppNotification = {
+    id: `notif-loan-${Date.now()}`,
+    category: 'Transaction',
+    title: 'Loan Disbursed',
+    body: `₦${amount.toLocaleString('en-NG', {minimumFractionDigits: 2})} from EaseMoni has been credited to your OPay wallet.`,
+    createdAt: nowIso,
+    read: false,
+    transactionId: tx.id,
+  };
+
+  return {
+    ok: true,
+    loan,
+    nextState: {
+      ...state,
+      balances: {
+        ...state.balances,
+        owealth: Number((state.balances.owealth + amount).toFixed(2)),
+      },
+      loans: [loan, ...(state.loans ?? [])],
+      transactions: [tx, ...state.transactions],
+      notifications: [notif, ...state.notifications],
+    },
+  };
+}
+
+export function executeLoanRepayment(
+  state: PersistedUserState,
+  loanId: string,
+  payAmount?: number
+): {ok: boolean; error?: string; nextState: PersistedUserState} {
+  const loans = state.loans ?? [];
+  const target = loans.find((l) => l.id === loanId && l.status === 'Active');
+  if (!target) {
+    return {ok: false, error: 'Active loan not found.', nextState: state};
+  }
+
+  const remaining = Number(
+    Math.max(0, target.totalRepayable - target.amountRepaid).toFixed(2)
+  );
+  const amount =
+    payAmount && Number.isFinite(payAmount) && payAmount > 0
+      ? Number(Math.min(remaining, payAmount).toFixed(2))
+      : remaining;
+
+  if (amount <= 0) {
+    return {ok: false, error: 'Loan has already been repaid.', nextState: state};
+  }
+
+  const avail = getAvailableBalance(state);
+  if (amount > avail) {
+    return {
+      ok: false,
+      error: 'Insufficient wallet balance to repay this loan.',
+      nextState: state,
+    };
+  }
+
+  let rem = amount;
+  let wallet = state.balances.wallet;
+  let owealth = state.balances.owealth;
+  if (wallet >= rem) {
+    wallet = Number((wallet - rem).toFixed(2));
+  } else {
+    rem -= wallet;
+    wallet = 0;
+    owealth = Number((owealth - rem).toFixed(2));
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const newRepaid = Number((target.amountRepaid + amount).toFixed(2));
+  const fullyPaid = newRepaid >= target.totalRepayable - 0.01;
+
+  const updatedLoans: LoanRecord[] = loans.map((l) =>
+    l.id === loanId
+      ? {
+          ...l,
+          amountRepaid: fullyPaid ? target.totalRepayable : newRepaid,
+          status: fullyPaid ? 'Repaid' : 'Active',
+          repaidAt: fullyPaid ? nowIso : l.repaidAt,
+        }
+      : l
+  );
+
+  const tx: TransactionRecord = {
+    id: `tx-repay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    reference: generateTransactionRef(now),
+    sessionId: generateSessionId(now),
+    title: 'EaseMoni Loan Repayment',
+    direction: 'out',
+    amount,
+    fee: 0,
+    vat: 0,
+    totalDebited: amount,
+    cashbackEarned: 0,
+    category: 'Loan',
+    status: 'Successful',
+    createdAt: nowIso,
+    senderName: state.profile.fullName,
+    senderAccount: state.profile.phone,
+    senderBank: 'OPay',
+    recipientName: 'EaseMoni Credit',
+    recipientAccount: 'EASEMONI-LN',
+    recipientBank: 'EaseMoni',
+    paymentMethod: 'OWealth',
+    remark: fullyPaid ? 'Full loan repayment' : 'Partial loan repayment',
+  };
+
+  const notif: AppNotification = {
+    id: `notif-repay-${Date.now()}`,
+    category: 'Payment',
+    title: 'Loan Repayment Successful',
+    body: `You repaid ₦${amount.toLocaleString('en-NG', {minimumFractionDigits: 2})} toward your EaseMoni loan.`,
+    createdAt: nowIso,
+    read: false,
+    transactionId: tx.id,
+  };
+
+  return {
+    ok: true,
+    nextState: {
+      ...state,
+      balances: {
+        ...state.balances,
+        wallet,
+        owealth,
+      },
+      loans: updatedLoans,
+      transactions: [tx, ...state.transactions],
+      notifications: [notif, ...state.notifications],
+    },
+  };
 }

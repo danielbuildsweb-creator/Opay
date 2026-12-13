@@ -421,7 +421,7 @@ export const CardsPage: React.FC<CardsPageProps> = ({
             >
               <span>
                 {cards.physicalCardOrdered
-                  ? 'Physical Card Ordered (Simulated)'
+                  ? 'Physical Card Ordered'
                   : 'Get It Now'}
               </span>
             </button>
@@ -459,7 +459,7 @@ export const CardsPage: React.FC<CardsPageProps> = ({
                       type="button"
                       onClick={() => {
                         navigator.clipboard?.writeText(cards.virtualCardNumber);
-                        showToast('Simulated card number copied.');
+                        showToast('Card number copied.');
                       }}
                       className="font-mono font-bold inline-flex items-center gap-1.5"
                     >
@@ -487,7 +487,7 @@ export const CardsPage: React.FC<CardsPageProps> = ({
                   </div>
                 </div>
                 <p className="text-[11px] text-amber-700">
-                  Simulated educational card credentials. Not valid for real purchases.
+                  Virtual card credentials for your OPay account.
                 </p>
               </div>
             )}

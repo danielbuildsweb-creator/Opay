@@ -122,6 +122,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             <option value="OWealth">OWealth</option>
             <option value="Bonus">Bonus</option>
             <option value="AddMoney">AddMoney</option>
+            <option value="Loan">Loan</option>
           </select>
 
           <select

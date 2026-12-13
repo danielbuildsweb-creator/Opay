@@ -138,7 +138,7 @@ export const TransactionDetailsPage: React.FC<TransactionDetailsPageProps> = ({
                 ? transaction.token
                   ? `Prepaid Meter Token: ${transaction.token}`
                   : 'The recipient account is expected to be credited within 5 minutes, subject to notification by the bank.'
-                : transaction.failureReason ?? 'Simulated transaction failed.'}
+                : transaction.failureReason ?? 'Transaction failed.'}
             </div>
           </section>
 

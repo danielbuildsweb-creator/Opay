@@ -41,7 +41,8 @@ export type TransactionCategory =
   | 'OWealth'
   | 'Bonus'
   | 'Card'
-  | 'AddMoney';
+  | 'AddMoney'
+  | 'Loan';
 
 export type TransactionStatus = 'Successful' | 'Failed' | 'Pending';
 
@@ -49,7 +50,7 @@ export interface UserProfile {
   id: string;
   fullName: string;
   nickname: string;
-  phone: string; // 10-digit e.g. '7017112627'
+  phone: string; // 10-digit e.g. '8012345678'
   accountNumber: string; // 10-digit OPay account
   email: string;
   gender: 'Male' | 'Female' | 'Prefer not to say';
@@ -59,6 +60,8 @@ export interface UserProfile {
   password6: string;
   pin4: string;
   faceIdEnabled: boolean;
+  biometricCredentialId?: string;
+  biometricType?: 'face' | 'fingerprint' | 'biometric';
   avatarUrl?: string;
   createdAt: string;
 }
@@ -166,6 +169,20 @@ export interface BankDirectoryItem {
   logo?: string | null;
 }
 
+export interface LoanRecord {
+  id: string;
+  provider: string;
+  principal: number;
+  interest: number;
+  totalRepayable: number;
+  amountRepaid: number;
+  tenorDays: 30 | 60 | 90;
+  status: 'Active' | 'Repaid';
+  createdAt: string;
+  dueAt: string;
+  repaidAt?: string;
+}
+
 export interface PersistedUserState {
   profile: UserProfile;
   balances: WalletBalances;
@@ -175,4 +192,5 @@ export interface PersistedUserState {
   vouchers: VoucherItem[];
   cards: CardState;
   settings: AppSettings;
+  loans?: LoanRecord[];
 }

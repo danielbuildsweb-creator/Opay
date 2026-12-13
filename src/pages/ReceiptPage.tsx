@@ -6,7 +6,10 @@ import {
   formatReceiptDateTime,
   maskPhoneDisplay,
 } from '../utils/format';
-import {downloadReceiptAsPng} from '../utils/receiptExport';
+import {
+  downloadReceiptAsPdf,
+  downloadReceiptAsPng,
+} from '../utils/receiptExport';
 import {OPayWordmark} from '../components/OPayLogo';
 
 interface ReceiptPageProps {
@@ -27,8 +30,14 @@ export const ReceiptPage: React.FC<ReceiptPageProps> = ({
     setTimeout(() => setFeedback(null), 2500);
   };
 
-  const handlePrintPdf = () => {
-    window.print();
+  const handleDownloadPdf = () => {
+    const ok = downloadReceiptAsPdf(transaction);
+    if (ok) {
+      setFeedback('Receipt PDF downloaded.');
+      setTimeout(() => setFeedback(null), 2500);
+    } else {
+      window.print();
+    }
   };
 
   const handleNativeShare = async () => {
@@ -202,7 +211,7 @@ export const ReceiptPage: React.FC<ReceiptPageProps> = ({
 
         <button
           type="button"
-          onClick={handlePrintPdf}
+          onClick={handleDownloadPdf}
           className="flex items-center justify-center gap-2 text-xs font-semibold text-[#00B875] min-h-[40px]"
         >
           <FileText className="w-4 h-4" />

@@ -15,11 +15,14 @@ import {
 import {
   ensureSeededDatabase,
   getLocalPrefs,
+  getUserFromDB,
   saveLocalPrefs,
   saveUserToDB,
 } from './storage/indexedDb';
 import {createDefaultUserState} from './services/mockDatabase';
 import {
+  executeLoanDisbursement,
+  executeLoanRepayment,
   executeSavingsMove,
   executeSimulatedCredit,
   executeSimulatedDebit,
@@ -85,7 +88,7 @@ export default function App() {
   const [completedTx, setCompletedTx] = useState<TransactionRecord | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
 
-  // Simulated iOS-style Credit Alert Banner (IMG_2358)
+  // iOS-style Credit Alert Banner
   const [creditAlertBanner, setCreditAlertBanner] = useState<{
     title: string;
     body: string;
@@ -105,26 +108,27 @@ export default function App() {
         if (!mounted) return;
         setUserState(activeUser);
         setAllUsers(users);
-      } catch {
-        if (!mounted) return;
-        const fallbackUser = createDefaultUserState();
-        setUserState(fallbackUser);
-        setAllUsers([fallbackUser]);
-      } finally {
         if (mounted) {
           const params = new URLSearchParams(window.location.search);
-          const autostart = params.get('autostart') === '1';
           const view = params.get('view');
           const prefs = getLocalPrefs();
 
           if (view === 'monnify-enquiry') {
-            setIsAuthenticated(true);
             setSubRoute('monnify-enquiry');
-          } else if (autostart || prefs.isAuthenticated) {
+          }
+          if (prefs.isAuthenticated && activeUser) {
             setIsAuthenticated(true);
           } else {
             setAuthScreen('splash');
           }
+        }
+      } catch {
+        if (!mounted) return;
+        setUserState(null);
+        setAllUsers([]);
+        setAuthScreen('splash');
+      } finally {
+        if (mounted) {
           setLoading(false);
         }
       }
@@ -160,13 +164,20 @@ export default function App() {
     []
   );
 
-  const handleAuthenticated = (user: PersistedUserState) => {
-    setUserState(user);
+  const handleAuthenticated = async (user: PersistedUserState) => {
+    const latest = (await getUserFromDB(user.profile.phone)) ?? user;
+    setUserState(latest);
+    setAllUsers((prev) => {
+      const exists = prev.some((u) => u.profile.phone === latest.profile.phone);
+      return exists
+        ? prev.map((u) => (u.profile.phone === latest.profile.phone ? latest : u))
+        : [latest, ...prev];
+    });
     setIsAuthenticated(true);
     setActiveTab('home');
     setSubRoute('none');
     saveLocalPrefs({
-      activePhone: user.profile.phone,
+      activePhone: latest.profile.phone,
       isAuthenticated: true,
       onboarded: true,
     });
@@ -284,7 +295,30 @@ export default function App() {
     return {ok: res.ok, error: res.error};
   };
 
-  if (loading || !userState) {
+  const handleTakeLoan = (amount: number, tenorDays: 30 | 60 | 90) => {
+    if (!userState) return {ok: false, error: 'User not loaded'};
+    const res = executeLoanDisbursement(userState, amount, tenorDays);
+    if (res.ok) {
+      void persistUser(res.nextState);
+      triggerCreditBanner(
+        'Credit Alert',
+        `You have just received NGN${amount.toFixed(2)} from EaseMoni Credit.`,
+        'OPay'
+      );
+    }
+    return {ok: res.ok, error: res.error};
+  };
+
+  const handleRepayLoan = (loanId: string, amount?: number) => {
+    if (!userState) return {ok: false, error: 'User not loaded'};
+    const res = executeLoanRepayment(userState, loanId, amount);
+    if (res.ok) {
+      void persistUser(res.nextState);
+    }
+    return {ok: res.ok, error: res.error};
+  };
+
+  if (loading) {
     return (
       <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center">
         <div className="w-10 h-10 rounded-full border-4 border-[#00B875]/25 border-t-[#00B875] animate-spin" />
@@ -292,9 +326,12 @@ export default function App() {
     );
   }
 
-  const unreadAlerts = userState.notifications.filter((n) => !n.read).length;
+  const unreadAlerts = userState
+    ? userState.notifications.filter((n) => !n.read).length
+    : 0;
 
   const renderAuthenticatedContent = () => {
+    if (!userState) return null;
     if (subRoute === 'transfer-opay') {
       return (
         <TransferOPayPage
@@ -407,6 +444,8 @@ export default function App() {
             })
           }
           onSimulatedCredit={handleSimulatedCredit}
+          onTakeLoan={handleTakeLoan}
+          onRepayLoan={handleRepayLoan}
           onSavingsMove={handleSavingsMove}
         />
       );
@@ -431,6 +470,7 @@ export default function App() {
             saveLocalPrefs({darkMode: Boolean(settings.darkMode)});
             await persistUser({...userState, settings});
           }}
+          onUpdateUserState={persistUser}
           onMarkNotificationsRead={async (id?: string) => {
             const nextNotifs = userState.notifications.map((n) =>
               !id || n.id === id ? {...n, read: true} : n
@@ -546,7 +586,7 @@ export default function App() {
         <main className="relative w-full lg:max-w-[430px] h-[100dvh] max-h-[100dvh] lg:h-[844px] lg:min-h-[844px] lg:max-h-[844px] lg:rounded-[34px] lg:border lg:border-zinc-200/90 lg:shadow-[0_24px_64px_rgba(15,23,42,0.12)] bg-[#F4F5F7] flex flex-col overflow-hidden shrink-0">
           <OfflineIndicator />
 
-          {/* Simulated Credit Alert Push Banner */}
+          {/* Credit Alert Push Banner */}
           {creditAlertBanner && (
             <div className="absolute top-3 left-3 right-3 z-50 rounded-2xl bg-white/95 backdrop-blur-md border border-zinc-200 p-3 shadow-lg flex items-start gap-3">
               <BankAvatarBadge bankName={creditAlertBanner.bank} size={36} />
@@ -565,7 +605,7 @@ export default function App() {
           )}
 
           <div className="flex-1 overflow-y-auto no-scrollbar flex flex-col">
-            {!isAuthenticated ? (
+            {!isAuthenticated || !userState ? (
               <AuthFlow
                 screen={authScreen}
                 allUsers={allUsers}
@@ -583,7 +623,7 @@ export default function App() {
             )}
           </div>
 
-          {isAuthenticated && subRoute === 'none' && (
+          {isAuthenticated && userState && subRoute === 'none' && (
             <BottomNav
               activeTab={activeTab}
               onSelectTab={(t) => setActiveTab(t)}
@@ -599,7 +639,7 @@ export default function App() {
               <div>
                 <OPayWordmark size="md" />
                 <p className="mt-1.5 text-sm text-zinc-500">
-                  Interactive Educational Fintech &amp; PWA Simulator
+                  Interactive Fintech &amp; Banking App
                 </p>
               </div>
               <PWAInstallButton />
@@ -609,8 +649,8 @@ export default function App() {
               <ShieldCheck className="w-5 h-5 text-[#00B875] shrink-0 mt-0.5" />
               <p className="text-xs text-[#0B5D3E] leading-relaxed">
                 All accounts, balances, transfers, utility tokens, and receipts
-                run locally in your browser using IndexedDB. No real banking
-                APIs or money transfers are connected.
+                run locally in your browser using IndexedDB. Create an account or
+                sign in to get started.
               </p>
             </div>
 
@@ -618,19 +658,19 @@ export default function App() {
               <div className="rounded-2xl bg-[#F4F6F8] p-3.5">
                 <p className="text-[11px] text-zinc-500">Available</p>
                 <p className="mt-1 text-base font-extrabold text-[#00B875] tabular-nums">
-                  {formatNaira(getAvailableBalance(userState))}
+                  {userState ? formatNaira(getAvailableBalance(userState)) : '₦0.00'}
                 </p>
               </div>
               <div className="rounded-2xl bg-[#F4F6F8] p-3.5">
                 <p className="text-[11px] text-zinc-500">Cashback</p>
                 <p className="mt-1 text-base font-extrabold text-[#111827] tabular-nums">
-                  {formatNaira(userState.balances.cashback)}
+                  {userState ? formatNaira(userState.balances.cashback) : '₦0.00'}
                 </p>
               </div>
               <div className="rounded-2xl bg-[#F4F6F8] p-3.5">
                 <p className="text-[11px] text-zinc-500">Records</p>
                 <p className="mt-1 text-base font-extrabold text-[#111827] tabular-nums">
-                  {userState.transactions.length}
+                  {userState ? userState.transactions.length : 0}
                 </p>
               </div>
             </div>
@@ -639,57 +679,59 @@ export default function App() {
       </div>
 
       {/* Payment Confirmation, PIN, Processing & Result Modal Flow */}
-      <PaymentFlowModals
-        open={!!paymentDraft}
-        step={paymentStep}
-        userState={userState}
-        review={paymentDraft?.review ?? null}
-        completedTx={completedTx}
-        pinError={pinError}
-        onClose={() => {
-          setPaymentDraft(null);
-          setCompletedTx(null);
-          setPinError(null);
-        }}
-        onContinueFromReminder={() => setPaymentStep('confirm')}
-        onProceedToPin={() => setPaymentStep('pin')}
-        onSubmitPin={handlePinSubmit}
-        onForgotPin={() => {
-          setPaymentDraft(null);
-          setSubRoute('settings');
-        }}
-        onViewDetails={(tx) => {
-          setPaymentDraft(null);
-          setSelectedTx(tx);
-          setSubRoute('transaction-details');
-        }}
-        onShareReceipt={(tx) => {
-          setPaymentDraft(null);
-          setSelectedTx(tx);
-          setSubRoute('receipt');
-        }}
-        onAddMoney={() => {
-          setPaymentDraft(null);
-          setSubRoute('add-money');
-        }}
-        onAddConnection={async (tx) => {
-          const updated = userState.beneficiaries.map((b) =>
-            b.accountNumber === tx.recipientAccount
-              ? {...b, isFavourite: true}
-              : b
-          );
-          await persistUser({...userState, beneficiaries: updated});
-        }}
-        onQuickAction={(route) => {
-          setPaymentDraft(null);
-          if (route === 'wealth') {
-            setSubRoute('none');
-            setActiveTab('wealth');
-          } else {
-            setSubRoute(route);
-          }
-        }}
-      />
+      {userState && (
+        <PaymentFlowModals
+          open={!!paymentDraft}
+          step={paymentStep}
+          userState={userState}
+          review={paymentDraft?.review ?? null}
+          completedTx={completedTx}
+          pinError={pinError}
+          onClose={() => {
+            setPaymentDraft(null);
+            setCompletedTx(null);
+            setPinError(null);
+          }}
+          onContinueFromReminder={() => setPaymentStep('confirm')}
+          onProceedToPin={() => setPaymentStep('pin')}
+          onSubmitPin={handlePinSubmit}
+          onForgotPin={() => {
+            setPaymentDraft(null);
+            setSubRoute('settings');
+          }}
+          onViewDetails={(tx) => {
+            setPaymentDraft(null);
+            setSelectedTx(tx);
+            setSubRoute('transaction-details');
+          }}
+          onShareReceipt={(tx) => {
+            setPaymentDraft(null);
+            setSelectedTx(tx);
+            setSubRoute('receipt');
+          }}
+          onAddMoney={() => {
+            setPaymentDraft(null);
+            setSubRoute('add-money');
+          }}
+          onAddConnection={async (tx) => {
+            const updated = userState.beneficiaries.map((b) =>
+              b.accountNumber === tx.recipientAccount
+                ? {...b, isFavourite: true}
+                : b
+            );
+            await persistUser({...userState, beneficiaries: updated});
+          }}
+          onQuickAction={(route) => {
+            setPaymentDraft(null);
+            if (route === 'wealth') {
+              setSubRoute('none');
+              setActiveTab('wealth');
+            } else {
+              setSubRoute(route);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

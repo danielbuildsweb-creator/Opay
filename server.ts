@@ -19,6 +19,72 @@ async function startServer() {
     res.json({ok: true});
   });
 
+  const resolveHostedApk = (): {
+    available: boolean;
+    mode: 'file' | 'url' | 'none';
+    filePath?: string;
+    downloadUrl?: string;
+    sizeBytes?: number;
+  } => {
+    const candidates = [
+      path.resolve(__dirname, 'public/opay.apk'),
+      path.resolve(__dirname, 'public/downloads/opay.apk'),
+      path.resolve(__dirname, 'dist/opay.apk'),
+      path.resolve(__dirname, 'dist/downloads/opay.apk'),
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(candidate)) {
+        const stat = fs.statSync(candidate);
+        if (stat.isFile() && stat.size > 0) {
+          return {
+            available: true,
+            mode: 'file',
+            filePath: candidate,
+            downloadUrl: '/api/android-apk/download',
+            sizeBytes: stat.size,
+          };
+        }
+      }
+    }
+    const envUrl = String(process.env.ANDROID_APK_URL || '').trim();
+    if (envUrl && /^https?:\/\//i.test(envUrl)) {
+      return {
+        available: true,
+        mode: 'url',
+        downloadUrl: envUrl,
+      };
+    }
+    return {available: false, mode: 'none'};
+  };
+
+  app.get('/api/android-apk/status', (_req, res) => {
+    const info = resolveHostedApk();
+    res.json({
+      available: info.available,
+      mode: info.mode,
+      ...(info.downloadUrl ? {downloadUrl: info.downloadUrl} : {}),
+      ...(info.sizeBytes ? {sizeBytes: info.sizeBytes} : {}),
+    });
+  });
+
+  app.get('/api/android-apk/download', (_req, res) => {
+    const info = resolveHostedApk();
+    if (info.mode === 'file' && info.filePath) {
+      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+      res.setHeader('Content-Disposition', 'attachment; filename="OPay.apk"');
+      res.sendFile(info.filePath);
+      return;
+    }
+    if (info.mode === 'url' && info.downloadUrl) {
+      res.redirect(302, info.downloadUrl);
+      return;
+    }
+    res.status(404).json({
+      ok: false,
+      error: 'No standalone Android APK file is currently hosted.',
+    });
+  });
+
   const handleBanks = async (_req: express.Request, res: express.Response) => {
     const result = await monnifyClient.getBanks();
     res.status(result.status).json({

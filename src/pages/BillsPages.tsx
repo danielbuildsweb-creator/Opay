@@ -24,6 +24,7 @@ import {
 } from '../services/mockDatabase';
 import {
   getAvailableBalance,
+  getLoanCreditSummary,
   lookupMeterCustomer,
   lookupSmartcardCustomer,
 } from '../services/simulationEngine';
@@ -48,6 +49,14 @@ interface BillsPageProps {
     }
   ) => void;
   onSimulatedCredit: (amount: number, sourceTitle: string, senderName: string) => void;
+  onTakeLoan: (
+    amount: number,
+    tenorDays: 30 | 60 | 90
+  ) => {ok: boolean; error?: string};
+  onRepayLoan: (
+    loanId: string,
+    amount?: number
+  ) => {ok: boolean; error?: string};
   onSavingsMove: (
     bucket: 'targets' | 'safeBox' | 'fixed' | 'spendAndSave',
     direction: 'deposit' | 'withdraw',
@@ -64,6 +73,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   onNavigateSub,
   onConfirmPayment,
   onSimulatedCredit,
+  onTakeLoan,
+  onRepayLoan,
   onSavingsMove,
 }) => {
   // Shared network/phone state for Airtime & Data
@@ -102,10 +113,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   const [savAmount, setSavAmount] = useState('1000');
   const [savMsg, setSavMsg] = useState<{ok: boolean; text: string} | null>(null);
 
-  // Loan calculator state
+  // Loan center state
   const [loanAmount, setLoanAmount] = useState(25000);
   const [loanDays, setLoanDays] = useState<30 | 60 | 90>(30);
-  const [loanToast, setLoanToast] = useState<string | null>(null);
+  const [loanFeedback, setLoanFeedback] = useState<{ok: boolean; text: string} | null>(null);
 
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -190,7 +201,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   setPhone(e.target.value.replace(/\D/g, '').slice(0, 11));
                   setFormError(null);
                 }}
-                placeholder="07017112627"
+                placeholder="08012345678"
                 className="w-full h-11 rounded-xl bg-[#F4F5F7] px-3.5 text-sm font-semibold text-[#111827] outline-none border border-zinc-200 focus:border-[#00B875] tabular-nums"
               />
             </div>
@@ -463,7 +474,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
 
             <div>
               <label htmlFor="meter-num" className="block text-xs text-zinc-500 mb-1">
-                Meter Number (Demo: 45012345678)
+                Meter Number (e.g. 45012345678)
               </label>
               <input
                 id="meter-num"
@@ -526,7 +537,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               onConfirmPayment(
                 {
                   title: `${selectedDisco.shortName} ${meterType}`,
-                  recipientName: meterLookup.customerName ?? 'Demo Meter',
+                  recipientName: meterLookup.customerName ?? 'Prepaid Meter',
                   recipientAccount: meterNumber,
                   recipientBank: selectedDisco.name,
                   amount: amtNum,
@@ -795,7 +806,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               <div className="aspect-square max-w-[200px] mx-auto rounded-2xl border-2 border-dashed border-[#00B875] bg-[#E7FBF2]/60 flex flex-col items-center justify-center text-center p-4">
                 <QrCode className="w-16 h-16 text-[#00A86B]" />
                 <p className="mt-2 text-xs text-zinc-600 font-medium">
-                  Simulated QR Scanner Ready
+                  QR Scanner Ready
                 </p>
               </div>
               <div>
@@ -855,7 +866,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 <QrCode className="w-32 h-32 text-[#1B1464]" />
               </div>
               <p className="text-[11px] text-zinc-500">
-                Educational Receive QR · Simulated OPay Profile
+                OPay Receive QR · Profile
               </p>
             </div>
           )}
@@ -869,7 +880,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
     const amtNum = Number(addAmount || '0');
     return (
       <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
-        <Header title="Add Money (Simulated)" />
+        <Header title="Add Money" />
         <div className="p-4 space-y-4">
           <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-2">
             <p className="text-xs text-zinc-500">Your OPay Account Number</p>
@@ -1046,29 +1057,67 @@ export const BillsPages: React.FC<BillsPageProps> = ({
     );
   }
 
-  // LOANS SIMULATOR
+  // LOANS CENTER
   if (route === 'loans') {
     const monthlyRate = 0.045;
     const interest = Math.round(loanAmount * monthlyRate * (loanDays / 30));
     const totalRepay = loanAmount + interest;
+    const dueDatePreview = new Date(
+      Date.now() + loanDays * 24 * 60 * 60 * 1000
+    ).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
+    const creditSummary = getLoanCreditSummary(userState);
+    const walletAvail = getAvailableBalance(userState);
+    const loans = userState.loans ?? [];
+    const activeLoans = loans.filter((l) => l.status === 'Active');
+    const repaidLoans = loans.filter((l) => l.status === 'Repaid');
+    const exceedsLimit = loanAmount > creditSummary.availableLimit;
+
     return (
       <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
-        <Header title="Loan Center (Educational)" />
+        <Header title="Loan Center" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/30 p-4">
-            <p className="text-xs text-[#00A86B] font-bold">
-              Educational Credit Calculator
-            </p>
-            <p className="mt-1 text-xs text-zinc-700 leading-relaxed">
-              Explore transparent loan interest and repayment terms. No actual
-              credit underwriting or borrowing occurs.
-            </p>
+          <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/30 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-[#00A86B] font-bold">
+                EaseMoni Instant Credit
+              </p>
+              <span className="rounded-full bg-[#00B875]/15 text-[#008A54] text-[10px] font-bold px-2.5 py-0.5">
+                Tier {userState.profile.tier} Eligible
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <p className="text-[11px] text-zinc-600">Available Limit</p>
+                <p className="text-lg font-extrabold text-[#111827] tabular-nums">
+                  {formatNaira(creditSummary.availableLimit)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] text-zinc-600">Wallet Balance</p>
+                <p className="text-lg font-extrabold text-[#00A86B] tabular-nums">
+                  {formatNaira(walletAvail)}
+                </p>
+              </div>
+            </div>
+            {creditSummary.outstandingBalance > 0 && (
+              <div className="pt-2 border-t border-[#00B875]/20 flex items-center justify-between text-xs">
+                <span className="text-zinc-600">Outstanding Loan Balance</span>
+                <span className="font-bold text-amber-700 tabular-nums">
+                  {formatNaira(creditSummary.outstandingBalance)}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-4">
             <div>
               <div className="flex justify-between text-xs mb-2">
-                <span className="text-zinc-500">Simulated Loan Amount</span>
+                <span className="text-zinc-500">Loan Amount</span>
                 <span className="font-extrabold text-[#00A86B] tabular-nums">
                   {formatNaira(loanAmount)}
                 </span>
@@ -1079,9 +1128,31 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 max={100000}
                 step={5000}
                 value={loanAmount}
-                onChange={(e) => setLoanAmount(Number(e.target.value))}
+                onChange={(e) => {
+                  setLoanAmount(Number(e.target.value));
+                  setLoanFeedback(null);
+                }}
                 className="w-full accent-[#00B875]"
               />
+              <div className="mt-2.5 grid grid-cols-4 gap-2">
+                {[10000, 25000, 50000, 100000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setLoanAmount(preset);
+                      setLoanFeedback(null);
+                    }}
+                    className={`h-8 rounded-lg text-[11px] font-bold tabular-nums transition ${
+                      loanAmount === preset
+                        ? 'bg-[#E7FBF2] text-[#008A54] border border-[#00B875]/40'
+                        : 'bg-[#F4F5F7] text-zinc-600'
+                    }`}
+                  >
+                    ₦{(preset / 1000).toFixed(0)}k
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
@@ -1089,7 +1160,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 <button
                   key={d}
                   type="button"
-                  onClick={() => setLoanDays(d)}
+                  onClick={() => {
+                    setLoanDays(d);
+                    setLoanFeedback(null);
+                  }}
                   className={`h-10 rounded-xl text-xs font-bold transition ${
                     loanDays === d
                       ? 'bg-[#00B875] text-white'
@@ -1104,11 +1178,19 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             <div className="rounded-xl bg-[#F4F5F7] p-3.5 space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Principal</span>
-                <span className="font-bold text-[#111827] tabular-nums">{formatNaira(loanAmount)}</span>
+                <span className="font-bold text-[#111827] tabular-nums">
+                  {formatNaira(loanAmount)}
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Simulated Interest (4.5%/mo)</span>
-                <span className="font-bold text-[#111827] tabular-nums">{formatNaira(interest)}</span>
+                <span className="text-zinc-500">Interest (4.5%/mo)</span>
+                <span className="font-bold text-[#111827] tabular-nums">
+                  {formatNaira(interest)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Repayment Due Date</span>
+                <span className="font-bold text-[#111827]">{dueDatePreview}</span>
               </div>
               <div className="flex justify-between pt-2 border-t border-zinc-200">
                 <span className="font-bold text-[#111827]">Total Repayment</span>
@@ -1120,21 +1202,174 @@ export const BillsPages: React.FC<BillsPageProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                setLoanToast(
-                  `Simulated EaseMoni offer previewed: ${formatNaira(
-                    loanAmount
-                  )} for ${loanDays} days.`
-                )
-              }
-              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
+              disabled={exceedsLimit || creditSummary.availableLimit < 5000}
+              onClick={() => {
+                const res = onTakeLoan(loanAmount, loanDays);
+                if (res.ok) {
+                  setLoanFeedback({
+                    ok: true,
+                    text: `${formatNaira(loanAmount)} loan disbursed to your OPay wallet!`,
+                  });
+                } else {
+                  setLoanFeedback({
+                    ok: false,
+                    text: res.error ?? 'Unable to disburse loan.',
+                  });
+                }
+              }}
+              className="w-full h-12 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-bold text-sm hover:brightness-95 transition"
             >
-              Simulate Eligibility Check
+              {exceedsLimit
+                ? 'Exceeds Available Credit Limit'
+                : `Borrow ${formatNaira(loanAmount)} Now`}
             </button>
-            {loanToast && (
-              <p className="text-xs text-[#00A86B] font-medium text-center">{loanToast}</p>
+            {loanFeedback && (
+              <p
+                className={`text-xs font-semibold text-center ${
+                  loanFeedback.ok ? 'text-[#00A86B]' : 'text-rose-600'
+                }`}
+              >
+                {loanFeedback.text}
+              </p>
             )}
           </div>
+
+          {activeLoans.length > 0 && (
+            <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-[#111827]">
+                  Active Loans ({activeLoans.length})
+                </h2>
+                <span className="text-[11px] text-zinc-500">
+                  Tap to repay from wallet
+                </span>
+              </div>
+              <div className="space-y-3">
+                {activeLoans.map((loan) => {
+                  const remaining = Number(
+                    Math.max(0, loan.totalRepayable - loan.amountRepaid).toFixed(2)
+                  );
+                  const pct = Math.min(
+                    100,
+                    Math.round((loan.amountRepaid / loan.totalRepayable) * 100)
+                  );
+                  const halfPay = Number((remaining / 2).toFixed(2));
+                  return (
+                    <div
+                      key={loan.id}
+                      className="rounded-xl bg-[#F4F5F7] p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-xs font-bold text-[#111827]">
+                            {loan.provider} · {loan.tenorDays} Days
+                          </p>
+                          <p className="text-[11px] text-zinc-500">
+                            Due{' '}
+                            {new Date(loan.dueAt).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-0.5">
+                          Active
+                        </span>
+                      </div>
+
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="text-zinc-500">Remaining</span>
+                        <span className="text-sm font-extrabold text-[#111827] tabular-nums">
+                          {formatNaira(remaining)}
+                        </span>
+                      </div>
+
+                      <div className="h-1.5 w-full rounded-full bg-zinc-200 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#00B875] transition-all"
+                          style={{width: `${pct}%`}}
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        {remaining >= 2000 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = onRepayLoan(loan.id, halfPay);
+                              setLoanFeedback(
+                                res.ok
+                                  ? {
+                                      ok: true,
+                                      text: `Repaid ${formatNaira(halfPay)} toward your loan.`,
+                                    }
+                                  : {
+                                      ok: false,
+                                      text: res.error ?? 'Repayment failed.',
+                                    }
+                              );
+                            }}
+                            className="flex-1 h-9 rounded-full bg-white border border-zinc-200 text-xs font-bold text-[#111827] hover:bg-zinc-50 transition"
+                          >
+                            Pay 50%
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const res = onRepayLoan(loan.id);
+                            setLoanFeedback(
+                              res.ok
+                                ? {
+                                    ok: true,
+                                    text: `Loan fully repaid (${formatNaira(remaining)}).`,
+                                  }
+                                : {
+                                    ok: false,
+                                    text: res.error ?? 'Repayment failed.',
+                                  }
+                            );
+                          }}
+                          className="flex-1 h-9 rounded-full bg-[#00B875] text-xs font-bold text-white hover:brightness-95 transition"
+                        >
+                          Repay Full ({formatNaira(remaining)})
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {repaidLoans.length > 0 && (
+            <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-2.5">
+              <h2 className="text-sm font-bold text-[#111827]">
+                Repaid Loans ({repaidLoans.length})
+              </h2>
+              <div className="divide-y divide-zinc-100">
+                {repaidLoans.map((loan) => (
+                  <div
+                    key={loan.id}
+                    className="py-2.5 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-[#111827]">
+                        {formatNaira(loan.principal)} ({loan.tenorDays} Days)
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        Total paid: {formatNaira(loan.totalRepayable)}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#E7FBF2] text-[#00A86B] text-[10px] font-bold px-2.5 py-0.5">
+                      Repaid
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1173,31 +1408,6 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             </span>
           </button>
         ))}
-      </div>
-
-      <div className="px-4">
-        <button
-          type="button"
-          onClick={() => onNavigateSub('monnify-enquiry')}
-          className="w-full rounded-2xl bg-white hover:bg-[#E7FBF2]/40 shadow-[0_1px_4px_rgba(0,0,0,0.04)] border border-[#00B875]/30 p-4 flex items-center justify-between text-left transition"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-full bg-[#E7FBF2] text-[#00A86B] flex items-center justify-center shrink-0">
-              <Landmark className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-[#111827] truncate">
-                Account Name Enquiry
-              </p>
-              <p className="text-xs text-zinc-500 truncate">
-                Monnify Sandbox bank verification
-              </p>
-            </div>
-          </div>
-          <span className="text-[11px] font-bold text-[#00A86B] shrink-0 ml-2">
-            Open
-          </span>
-        </button>
       </div>
     </div>
   );

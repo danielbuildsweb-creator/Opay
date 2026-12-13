@@ -449,15 +449,12 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                       setShowBankPicker(false);
                       setBankSearch('');
                     }}
-                    className={`w-full py-3 px-2 flex items-center justify-between text-left hover:bg-zinc-50 transition ${
+                    className={`w-full py-3 px-2 flex items-center text-left hover:bg-zinc-50 transition ${
                       bank.code === selectedBankCode ? 'text-[#00B875]' : 'text-[#111827]'
                     }`}
                   >
-                    <span className="text-sm font-semibold truncate pr-3">
+                    <span className="text-sm font-semibold truncate">
                       {bank.name}
-                    </span>
-                    <span className="text-xs font-mono text-zinc-400 shrink-0">
-                      {bank.code}
                     </span>
                   </button>
                 ))

@@ -1,5 +1,4 @@
 import {PersistedUserState} from '../types/opay';
-import {createDefaultUserState} from '../services/mockDatabase';
 
 const DB_NAME = 'opay_secure_db';
 const DB_VERSION = 1;
@@ -36,11 +35,11 @@ function readLocalPrefs(): LocalPrefs {
   try {
     const raw = safeGetStorageItem(LOCAL_PREF_KEY);
     if (!raw) {
-      return {activePhone: '7017112627', onboarded: true, isAuthenticated: false};
+      return {activePhone: null, onboarded: false, isAuthenticated: false};
     }
     return JSON.parse(raw) as LocalPrefs;
   } catch {
-    return {activePhone: '7017112627', onboarded: true, isAuthenticated: false};
+    return {activePhone: null, onboarded: false, isAuthenticated: false};
   }
 }
 
@@ -120,6 +119,9 @@ export async function getUserFromDB(phone: string): Promise<PersistedUserState |
 
 export async function saveUserToDB(state: PersistedUserState): Promise<void> {
   try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      void navigator.storage.persist().catch(() => {});
+    }
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_USERS, 'readwrite');
@@ -139,97 +141,23 @@ export async function saveUserToDB(state: PersistedUserState): Promise<void> {
 }
 
 export async function ensureSeededDatabase(): Promise<{
-  activeUser: PersistedUserState;
+  activeUser: PersistedUserState | null;
   allUsers: PersistedUserState[];
 }> {
   try {
-    let users = (await getAllUsersFromDB()).filter(
+    const users = (await getAllUsersFromDB()).filter(
       (u) => u && u.profile && typeof u.profile.phone === 'string'
     );
     if (users.length === 0) {
-      const defaultUser = createDefaultUserState();
-      await saveUserToDB(defaultUser);
-      users = [defaultUser];
-    } else {
-      const seededDestiny = {
-        id: 'ben-opay-destiny',
-        type: 'opay' as const,
-        accountNumber: '7049824929',
-        accountName: 'DESTINY NANA ADIBE',
-        bankName: 'OPay',
-        bankCode: '999992',
-        isFrequent: false,
-        isFavourite: false,
-        lastUsedAt: '2026-12-08T04:30:00.000Z',
-      };
-      users = await Promise.all(
-        users.map(async (u) => {
-          const beneficiaries = Array.isArray(u.beneficiaries) ? u.beneficiaries : [];
-          const transactions = Array.isArray(u.transactions) ? u.transactions : [];
-          const nickname = typeof u.profile.nickname === 'string' ? u.profile.nickname : '';
-          const fullName = typeof u.profile.fullName === 'string' ? u.profile.fullName : '';
-
-          const hasDestiny = beneficiaries.some(
-            (b) => b?.accountNumber === '7049824929' && b?.type === 'opay'
-          );
-          const isSaxyNick = nickname.trim().toLowerCase() === 'saxy';
-          const isOldFullName =
-            fullName.trim().toLowerCase() === 'saxy' ||
-            fullName.trim().toUpperCase() === 'DANIEL UZOCHUKWU EBERECHUKWU';
-
-          const shouldReplaceName = (val: unknown) => {
-            if (typeof val !== 'string') return false;
-            const clean = val.trim().toUpperCase();
-            return clean === 'SAXY' || clean === 'DANIEL UZOCHUKWU EBERECHUKWU';
-          };
-
-          const hasOldTxNames = transactions.some(
-            (t) =>
-              shouldReplaceName(t?.senderName) || shouldReplaceName(t?.recipientName)
-          );
-
-          if (hasDestiny && !isSaxyNick && !isOldFullName && !hasOldTxNames) {
-            return u;
-          }
-
-          const updated: PersistedUserState = {
-            ...u,
-            profile: {
-              ...u.profile,
-              fullName:
-                isOldFullName || isSaxyNick
-                  ? 'DANIEL EBERECHUKWU UZOCHUKWU'
-                  : fullName,
-              nickname: isSaxyNick
-                ? 'DANIEL EBERECHUKWU UZOCHUKWU'
-                : nickname,
-            },
-            beneficiaries: hasDestiny
-              ? beneficiaries
-              : [seededDestiny, ...beneficiaries],
-            transactions: hasOldTxNames
-              ? transactions.map((t) => ({
-                  ...t,
-                  senderName: shouldReplaceName(t?.senderName)
-                    ? 'DANIEL EBERECHUKWU UZOCHUKWU'
-                    : t.senderName,
-                  recipientName: shouldReplaceName(t?.recipientName)
-                    ? 'DANIEL EBERECHUKWU UZOCHUKWU'
-                    : t.recipientName,
-                }))
-              : transactions,
-          };
-          await saveUserToDB(updated);
-          return updated;
-        })
-      );
+      return {activeUser: null, allUsers: []};
     }
     const prefs = readLocalPrefs();
     const active =
-      users.find((u) => u.profile.phone === prefs.activePhone) ?? users[0];
+      (prefs.activePhone
+        ? users.find((u) => u.profile.phone === prefs.activePhone)
+        : undefined) ?? users[0];
     return {activeUser: active, allUsers: users};
   } catch {
-    const fallbackUser = createDefaultUserState();
-    return {activeUser: fallbackUser, allUsers: [fallbackUser]};
+    return {activeUser: null, allUsers: []};
   }
 }

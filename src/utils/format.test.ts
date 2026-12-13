@@ -24,7 +24,7 @@ test('getAmountMagnitudeLabel maps amounts to OPay magnitude badges', () => {
 });
 
 test('maskPhoneDisplay and normalizeAccountDigits handle Nigerian formats', () => {
-  assert.equal(maskPhoneDisplay('7017112627'), '701****627');
-  assert.equal(normalizeAccountDigits('07017112627'), '7017112627');
-  assert.equal(normalizeAccountDigits('+2347017112627'), '7017112627');
+  assert.equal(maskPhoneDisplay('8012345678'), '801****678');
+  assert.equal(normalizeAccountDigits('08012345678'), '8012345678');
+  assert.equal(normalizeAccountDigits('+2348012345678'), '8012345678');
 });

@@ -363,7 +363,7 @@ export const RewardsPage: React.FC<RewardsPageProps> = ({
             <button
               type="button"
               onClick={() => {
-                setBannerToast('Referral invite shared (Simulated).');
+                setBannerToast('Referral invite shared.');
                 setTimeout(() => setBannerToast(null), 2500);
               }}
               className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-4 py-1.5 text-xs font-bold text-white"

@@ -155,7 +155,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
               ? completedTx.token
                 ? `Meter Token: ${completedTx.token}`
                 : 'The recipient account is expected to be credited within 5 minutes, subject to notification by the bank.'
-              : completedTx.failureReason ?? 'Simulated transaction could not be completed.'}
+              : completedTx.failureReason ?? 'Transaction could not be completed.'}
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -533,7 +533,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
               </p>
             ) : (
               <p className="mt-3 text-center text-[11px] text-zinc-500">
-                Demo Payment PIN: <strong className="text-[#111827]">{userState.profile.pin4}</strong>
+                Payment PIN: <strong className="text-[#111827]">{userState.profile.pin4}</strong>
               </p>
             )}
 

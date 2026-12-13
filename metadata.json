@@ -1,6 +1,6 @@
 {
   "name": "OPay",
-  "description": "Educational OPay mobile banking and bill payment simulator PWA with offline IndexedDB persistence.",
+  "description": "OPay mobile banking and bill payment app with offline IndexedDB persistence.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

@@ -14,9 +14,9 @@ import {
 } from './simulationEngine';
 
 test('lookupDemonstrationAccount returns consistent results and handles invalid accounts', () => {
-  const valid = lookupDemonstrationAccount('7017112627', 'MONIE POINT');
+  const valid = lookupDemonstrationAccount('8023456789', 'OPay');
   assert.equal(valid.found, true);
-  assert.equal(valid.accountName, 'DANIEL EBERECHUKWU UZOCHUKWU');
+  assert.equal(valid.accountName, 'CHINONSO BRIGHT OKAFOR');
 
   const accessValid = lookupDemonstrationAccount('0123456789', 'Access Bank');
   assert.equal(accessValid.found, true);
@@ -49,23 +49,23 @@ test('executeSimulatedDebit enforces PIN, balance, idempotency, and updates bala
   clearProcessedKeysForTest();
   const initial = createDefaultUserState();
   const startBal = getAvailableBalance(initial);
-  assert.equal(startBal, 9688.32);
+  assert.equal(startBal, 10000);
 
   // Wrong PIN fails
   const wrongPin = executeSimulatedDebit(initial, {
     idempotencyKey: 'k-1',
     pinAttempt: '9999',
     category: 'Transfer',
-    title: 'Transfer to DANIEL',
+    title: 'Transfer to ADEOLA',
     amount: 500,
     fee: 0,
     vat: 0,
-    recipientName: 'DANIEL EBERECHUKWU UZOCHUKWU',
-    recipientAccount: '7017112627',
-    recipientBank: 'MONIE POINT',
+    recipientName: 'ADEOLA FIKAYO OGUNLEYE',
+    recipientAccount: '0123456789',
+    recipientBank: 'Access Bank',
   });
   assert.equal(wrongPin.ok, false);
-  assert.equal(getAvailableBalance(wrongPin.nextState), 9688.32);
+  assert.equal(getAvailableBalance(wrongPin.nextState), 10000);
 
   // Insufficient balance fails
   const overBalance = executeSimulatedDebit(initial, {
@@ -76,9 +76,9 @@ test('executeSimulatedDebit enforces PIN, balance, idempotency, and updates bala
     amount: 50000,
     fee: 0,
     vat: 0,
-    recipientName: 'DANIEL EBERECHUKWU UZOCHUKWU',
-    recipientAccount: '7017112627',
-    recipientBank: 'MONIE POINT',
+    recipientName: 'ADEOLA FIKAYO OGUNLEYE',
+    recipientAccount: '0123456789',
+    recipientBank: 'Access Bank',
   });
   assert.equal(overBalance.ok, false);
   assert.match(overBalance.error ?? '', /Insufficient/);
@@ -88,17 +88,17 @@ test('executeSimulatedDebit enforces PIN, balance, idempotency, and updates bala
     idempotencyKey: 'k-3',
     pinAttempt: '1234',
     category: 'Transfer',
-    title: 'Transfer to DANIEL EBERECHUKWU UZOCHUKWU',
+    title: 'Transfer to ADEOLA FIKAYO OGUNLEYE',
     amount: 500,
     fee: 0,
     vat: 0,
-    recipientName: 'DANIEL EBERECHUKWU UZOCHUKWU',
-    recipientAccount: '7017112627',
-    recipientBank: 'MONIE POINT',
+    recipientName: 'ADEOLA FIKAYO OGUNLEYE',
+    recipientAccount: '0123456789',
+    recipientBank: 'Access Bank',
     isBankTransfer: true,
   });
   assert.equal(valid.ok, true);
-  assert.equal(getAvailableBalance(valid.nextState), 9188.32);
+  assert.equal(getAvailableBalance(valid.nextState), 9500);
   assert.equal(valid.nextState.balances.freeBankTransfersLeft, 2);
   assert.equal(valid.nextState.transactions[0].status, 'Successful');
 
@@ -107,13 +107,13 @@ test('executeSimulatedDebit enforces PIN, balance, idempotency, and updates bala
     idempotencyKey: 'k-3',
     pinAttempt: '1234',
     category: 'Transfer',
-    title: 'Transfer to DANIEL EBERECHUKWU UZOCHUKWU',
+    title: 'Transfer to ADEOLA FIKAYO OGUNLEYE',
     amount: 500,
     fee: 0,
     vat: 0,
-    recipientName: 'DANIEL EBERECHUKWU UZOCHUKWU',
-    recipientAccount: '7017112627',
-    recipientBank: 'MONIE POINT',
+    recipientName: 'ADEOLA FIKAYO OGUNLEYE',
+    recipientAccount: '0123456789',
+    recipientBank: 'Access Bank',
   });
   assert.equal(duplicate.ok, false);
   assert.match(duplicate.error ?? '', /Duplicate/);
@@ -136,19 +136,19 @@ test('electricity token, credit top-up, and savings moves maintain consistent ba
     amount: 2000,
     fee: 0,
     vat: 0,
-    recipientName: 'DANIEL EBERECHUKWU UZOCHUKWU',
+    recipientName: 'ADEOLA FIKAYO OGUNLEYE',
     recipientAccount: '45012345678',
     recipientBank: 'Ikeja Electric (IKEDC)',
   });
   assert.equal(elecRes.ok, true);
   assert.ok(elecRes.transaction?.token);
-  assert.equal(getAvailableBalance(elecRes.nextState), 7688.32);
+  assert.equal(getAvailableBalance(elecRes.nextState), 8000);
 
   const savRes = executeSavingsMove(elecRes.nextState, 'safeBox', 'deposit', 1000);
   assert.equal(savRes.ok, true);
-  assert.equal(getAvailableBalance(savRes.nextState), 6688.32);
-  assert.equal(savRes.nextState.balances.safeBox, 1002.07);
+  assert.equal(getAvailableBalance(savRes.nextState), 7000);
+  assert.equal(savRes.nextState.balances.safeBox, 1000);
 
   const credited = executeSimulatedCredit(savRes.nextState, 5000);
-  assert.equal(getAvailableBalance(credited), 11688.32);
+  assert.equal(getAvailableBalance(credited), 12000);
 });
