@@ -171,10 +171,12 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
         const res = await fetch(`/api/resolve-account?${params.toString()}`, {
           signal: controller.signal,
         });
-        const payload = (await res.json().catch(() => null)) as {
+        const rawText = await res.text().catch(() => '');
+        let payload: {
           ok?: boolean;
           code?: string;
           error?: string;
+          message?: string;
           accountName?: string;
           accountNumber?: string;
           bankCode?: string;
@@ -185,7 +187,14 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
             bankCode: string;
             bankName: string;
           };
-        } | null;
+        } | null = null;
+        if (rawText) {
+          try {
+            payload = JSON.parse(rawText);
+          } catch {
+            payload = null;
+          }
+        }
 
         if (controller.signal.aborted) return;
 
@@ -218,11 +227,16 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
         } else {
           setResolvedLookup(null);
           setLookupStatus('error');
-          if (payload?.code === 'ACCOUNT_NOT_FOUND' || res.status === 404 || res.status === 422) {
-            setLookupError('Account not found');
-          } else {
-            setLookupError(payload?.error || 'Account not found');
-          }
+          const fallbackText =
+            rawText && !rawText.trim().startsWith('<')
+              ? rawText.trim().slice(0, 200)
+              : '';
+          const realError =
+            (typeof payload?.error === 'string' && payload.error.trim()) ||
+            (typeof payload?.message === 'string' && payload.message.trim()) ||
+            fallbackText ||
+            `Account lookup failed (HTTP ${res.status}).`;
+          setLookupError(realError);
         }
       } catch (err) {
         if (controller.signal.aborted) return;

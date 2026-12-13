@@ -87,6 +87,7 @@ async function startServer() {
 
   const handleBanks = async (_req: express.Request, res: express.Response) => {
     const result = await monnifyClient.getBanks();
+    res.setHeader('Cache-Control', 'no-store');
     res.status(result.status).json({
       ok: result.ok,
       source: result.source ?? 'catalog',
@@ -97,7 +98,6 @@ async function startServer() {
   };
 
   app.get('/api/banks', handleBanks);
-  app.get('/api/monnify/banks', handleBanks);
 
   const logoImageCache = new Map<
     string,
@@ -177,6 +177,7 @@ async function startServer() {
       bankCode
     );
 
+    res.setHeader('Cache-Control', 'no-store');
     if (!result.ok || !result.data) {
       res.status(result.status).json({
         ok: false,
@@ -203,8 +204,6 @@ async function startServer() {
 
   app.get('/api/resolve-account', handleValidate);
   app.post('/api/resolve-account', handleValidate);
-  app.get('/api/monnify/account/validate', handleValidate);
-  app.post('/api/monnify/account/validate', handleValidate);
 
   const httpServer = http.createServer(app);
   const isProd = process.env.NODE_ENV === 'production';

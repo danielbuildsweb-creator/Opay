@@ -11,7 +11,19 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import type {MonnifyBank, MonnifyValidatedAccount} from '../server/monnifyService';
+
+interface MonnifyBank {
+  code: string;
+  name: string;
+  logo?: string | null;
+}
+
+interface MonnifyValidatedAccount {
+  accountName: string;
+  accountNumber: string;
+  bankCode: string;
+  bankName: string;
+}
 
 interface MonnifyEnquiryPageProps {
   onBack: () => void;
@@ -55,15 +67,15 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
     let active = true;
     (async () => {
       try {
-        const res = await fetch('/api/monnify/banks');
+        const res = await fetch('/api/banks');
         const json = (await res.json()) as {
           ok?: boolean;
-          source?: 'monnify_sandbox' | 'catalog';
+          source?: 'monnify_sandbox' | 'monnify_live' | 'catalog';
           banks?: MonnifyBank[];
         };
         if (active && json.ok && Array.isArray(json.banks) && json.banks.length > 0) {
           setBanks(json.banks);
-          setBankSource(json.source ?? 'catalog');
+          setBankSource(json.source === 'monnify_sandbox' ? 'monnify_sandbox' : 'catalog');
           if (!json.banks.some((b) => b.code === '058')) {
             setSelectedBankCode(json.banks[0].code);
           }
@@ -114,19 +126,28 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
       setErrorInfo(null);
 
       try {
-        const res = await fetch('/api/monnify/account/validate', {
+        const res = await fetch('/api/resolve-account', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({accountNumber: acct, bankCode}),
           signal: controller.signal,
         });
 
-        const payload = (await res.json().catch(() => null)) as {
+        const rawText = await res.text().catch(() => '');
+        let payload: {
           ok?: boolean;
           code?: string;
           error?: string;
+          message?: string;
           data?: MonnifyValidatedAccount;
-        } | null;
+        } | null = null;
+        if (rawText) {
+          try {
+            payload = JSON.parse(rawText);
+          } catch {
+            payload = null;
+          }
+        }
 
         if (controller.signal.aborted) return;
 
@@ -135,10 +156,16 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           setErrorInfo(null);
         } else {
           setVerifiedAccount(null);
+          const fallbackText =
+            rawText && !rawText.trim().startsWith('<')
+              ? rawText.trim().slice(0, 200)
+              : '';
           setErrorInfo({
-            code: payload?.code ?? 'VERIFICATION_FAILED',
+            code: payload?.code ?? `HTTP_${res.status}`,
             message:
-              payload?.error ??
+              (typeof payload?.error === 'string' && payload.error.trim()) ||
+              (typeof payload?.message === 'string' && payload.message.trim()) ||
+              fallbackText ||
               `Account enquiry failed (HTTP ${res.status}).`,
           });
         }

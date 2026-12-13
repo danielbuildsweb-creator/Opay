@@ -390,3 +390,106 @@ test('validateBankAccount resolves real bank name from bank list when Monnify om
   assert.equal(result.data?.accountName, 'GLORY EDET EFFIONG');
   assert.equal(result.data?.bankName, 'OPay Digital Services (OPay)');
 });
+
+test('reads MONNIFY_API_KEY, MONNIFY_SECRET_KEY, and MONNIFY_BASE_URL from process.env', async () => {
+  const prevApiKey = process.env.MONNIFY_API_KEY;
+  const prevSecretKey = process.env.MONNIFY_SECRET_KEY;
+  const prevBaseUrl = process.env.MONNIFY_BASE_URL;
+  const prevLegacyBase = process.env.BASE_URL;
+
+  try {
+    process.env.MONNIFY_API_KEY = 'ENV_MONNIFY_KEY';
+    process.env.MONNIFY_SECRET_KEY = 'ENV_MONNIFY_SECRET';
+    process.env.MONNIFY_BASE_URL = 'https://api.monnify.com';
+    process.env.BASE_URL = 'https://invalid.example.com';
+
+    const seenUrls: string[] = [];
+    const client = createMonnifyClient({
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        seenUrls.push(url);
+        if (url.endsWith('/api/v1/auth/login')) {
+          return new Response(
+            JSON.stringify({
+              requestSuccessful: true,
+              responseBody: {accessToken: 'env-tok', expiresIn: 1800},
+            }),
+            {status: 200}
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            requestSuccessful: false,
+            responseMessage: 'Account enquiry not enabled on merchant profile',
+            responseCode: '99',
+          }),
+          {status: 403}
+        );
+      }) as typeof fetch,
+    });
+
+    const res = await client.validateBankAccount('0123456789', '058');
+    assert.equal(seenUrls[0], 'https://api.monnify.com/api/v1/auth/login');
+    assert.equal(
+      seenUrls[1],
+      'https://api.monnify.com/api/v2/disbursements/account/validate?accountNumber=0123456789&bankCode=058'
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.error, 'Account enquiry not enabled on merchant profile');
+  } finally {
+    if (prevApiKey === undefined) delete process.env.MONNIFY_API_KEY;
+    else process.env.MONNIFY_API_KEY = prevApiKey;
+    if (prevSecretKey === undefined) delete process.env.MONNIFY_SECRET_KEY;
+    else process.env.MONNIFY_SECRET_KEY = prevSecretKey;
+    if (prevBaseUrl === undefined) delete process.env.MONNIFY_BASE_URL;
+    else process.env.MONNIFY_BASE_URL = prevBaseUrl;
+    if (prevLegacyBase === undefined) delete process.env.BASE_URL;
+    else process.env.BASE_URL = prevLegacyBase;
+  }
+});
+
+test('validateBankAccount resolves non-catalog bank code on serverless cold start', async () => {
+  const client = createMonnifyClient({
+    apiKey: 'MK_KEY',
+    secretKey: 'MK_SECRET',
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            requestSuccessful: true,
+            responseBody: {accessToken: 'tok-cold', expiresIn: 1800},
+          }),
+          {status: 200}
+        );
+      }
+      if (url.endsWith('/api/v1/banks')) {
+        return new Response(
+          JSON.stringify({
+            requestSuccessful: true,
+            responseBody: [{code: '090405', name: 'Moniepoint Microfinance'}],
+          }),
+          {status: 200}
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          requestSuccessful: true,
+          responseBody: {
+            accountNumber: '1234567890',
+            accountName: 'CHINEDU OKAFOR',
+            bankCode: '090405',
+            bankName: 'Moniepoint Microfinance',
+          },
+        }),
+        {status: 200}
+      );
+    }) as typeof fetch,
+  });
+
+  const result = await client.validateBankAccount('1234567890', '090405');
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.accountName, 'CHINEDU OKAFOR');
+  assert.equal(result.data?.bankCode, '090405');
+});
+
