@@ -31,18 +31,18 @@ export const NumericKeypad: React.FC<NumericKeypadProps> = ({
   title = 'OPay Secure Numeric Keypad',
 }) => {
   return (
-    <div className="bg-[#1E1F21] border-t border-white/5 pt-2.5 pb-4 px-2.5 select-none">
+    <div className="bg-[#EEF1F4] border-t border-zinc-200 pt-2.5 pb-4 px-2.5 select-none">
       <div className="flex items-center justify-between px-2 pb-2.5">
         <div className="w-10" />
-        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
-          <ShieldCheck className="w-4 h-4 text-[#00D67D]" />
+        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+          <ShieldCheck className="w-4 h-4 text-[#00B875]" />
           <span>{title}</span>
         </div>
         {onDone ? (
           <button
             type="button"
             onClick={onDone}
-            className="text-xs font-semibold text-[#00D67D] min-h-[32px] px-2 rounded-lg hover:bg-white/5"
+            className="text-xs font-semibold text-[#00B875] min-h-[32px] px-2 rounded-lg hover:bg-black/5"
           >
             Done
           </button>
@@ -58,7 +58,7 @@ export const NumericKeypad: React.FC<NumericKeypadProps> = ({
             type="button"
             onClick={() => onKey(k.digit)}
             aria-label={`Key ${k.digit}`}
-            className="h-12 rounded-xl bg-[#2F3033] hover:bg-[#3A3B3F] active:scale-[0.97] active:bg-[#44464A] transition flex flex-col items-center justify-center text-white"
+            className="h-12 rounded-xl bg-white hover:bg-zinc-50 active:scale-[0.97] active:bg-zinc-100 shadow-[0_1px_1px_rgba(0,0,0,0.08)] transition flex flex-col items-center justify-center text-[#111827]"
           >
             <span className="text-xl font-semibold leading-none tabular-nums">
               {k.digit}
@@ -76,7 +76,7 @@ export const NumericKeypad: React.FC<NumericKeypadProps> = ({
             type="button"
             onClick={() => onKey('.')}
             aria-label="Decimal point"
-            className="h-12 rounded-xl bg-[#252628] hover:bg-[#2F3033] active:scale-[0.97] transition flex items-center justify-center text-xl font-bold text-white"
+            className="h-12 rounded-xl bg-[#E3E7EC] hover:bg-zinc-200 active:scale-[0.97] transition flex items-center justify-center text-xl font-bold text-[#111827]"
           >
             .
           </button>
@@ -88,7 +88,7 @@ export const NumericKeypad: React.FC<NumericKeypadProps> = ({
           type="button"
           onClick={() => onKey('0')}
           aria-label="Key 0"
-          className="h-12 rounded-xl bg-[#2F3033] hover:bg-[#3A3B3F] active:scale-[0.97] transition flex items-center justify-center text-xl font-semibold text-white tabular-nums"
+          className="h-12 rounded-xl bg-white hover:bg-zinc-50 active:scale-[0.97] shadow-[0_1px_1px_rgba(0,0,0,0.08)] transition flex items-center justify-center text-xl font-semibold text-[#111827] tabular-nums"
         >
           0
         </button>
@@ -97,7 +97,7 @@ export const NumericKeypad: React.FC<NumericKeypadProps> = ({
           type="button"
           onClick={onBackspace}
           aria-label="Backspace"
-          className="h-12 rounded-xl bg-[#252628] hover:bg-[#2F3033] active:scale-[0.97] transition flex items-center justify-center text-zinc-200"
+          className="h-12 rounded-xl bg-[#E3E7EC] hover:bg-zinc-200 active:scale-[0.97] transition flex items-center justify-center text-zinc-700"
         >
           <Delete className="w-5 h-5" />
         </button>

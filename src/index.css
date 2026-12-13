@@ -3,27 +3,42 @@
 
 @layer base {
   :root {
-    --opay-green: #00D67D;
+    --opay-green: #00B875;
     --opay-green-splash: #00B86B;
-    --opay-green-card: #1ED78D;
+    --opay-green-card: #00B875;
     --opay-navy: #1B1464;
-    --opay-bg: #141516;
-    --opay-surface: #222325;
-    --opay-surface-2: #2B2C2F;
+    --opay-bg: #F4F5F7;
+    --opay-surface: #FFFFFF;
+    --opay-surface-2: #F0F2F5;
   }
 
   html,
   body {
     font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #121314;
-    color: #F4F5F6;
+    background-color: #F4F5F7;
+    color: #111827;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #090B0E;
+    color: #F3F4F6;
+    color-scheme: dark;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.mint-fade-header {
+  background: linear-gradient(180deg, #DCF9ED 0%, #F4F5F7 100%);
+}
+
+html.dark .mint-fade-header {
+  background: linear-gradient(180deg, #0D2E22 0%, #0F1216 100%);
 }
 
 /* Custom scrollbar hiding for mobile carousels */
@@ -37,15 +52,183 @@
 
 /* Receipt scalloped ticket edge */
 .receipt-scallop-top {
-  background-image: radial-gradient(circle at 12px 0px, #141516 7px, transparent 7.5px);
+  background-image: radial-gradient(circle at 12px 0px, #F4F5F7 7px, transparent 7.5px);
   background-size: 24px 12px;
   background-repeat: repeat-x;
 }
 
 .receipt-scallop-bottom {
-  background-image: radial-gradient(circle at 12px 12px, #141516 7px, transparent 7.5px);
+  background-image: radial-gradient(circle at 12px 12px, #F4F5F7 7px, transparent 7.5px);
   background-size: 24px 12px;
   background-repeat: repeat-x;
+}
+
+html.dark .receipt-scallop-top {
+  background-image: radial-gradient(circle at 12px 0px, #0F1216 7px, transparent 7.5px);
+}
+
+html.dark .receipt-scallop-bottom {
+  background-image: radial-gradient(circle at 12px 12px, #0F1216 7px, transparent 7.5px);
+}
+
+/* App-wide Dark Mode surface, border, and text tokens */
+@layer utilities {
+  html.dark .bg-\[\#EAECEF\] {
+    background-color: #090B0E;
+  }
+
+  html.dark .bg-\[\#F4F5F7\],
+  html.dark .bg-\[\#F9FAFB\] {
+    background-color: #0F1216;
+  }
+
+  html.dark .bg-\[\#F4F6F8\],
+  html.dark .bg-\[\#EEF1F4\],
+  html.dark .bg-\[\#EBEEF2\],
+  html.dark .bg-zinc-50 {
+    background-color: #1F242D;
+  }
+
+  html.dark .bg-white:not(.keep-light) {
+    background-color: #171B21;
+  }
+
+  html.dark .bg-white\/95:not(.keep-light) {
+    background-color: rgba(23, 27, 33, 0.95);
+  }
+
+  html.dark .bg-white\/70:not(.keep-light) {
+    background-color: rgba(23, 27, 33, 0.78);
+  }
+
+  html.dark .bg-zinc-100,
+  html.dark .bg-zinc-200 {
+    background-color: #252B36;
+  }
+
+  html.dark .bg-zinc-300 {
+    background-color: #323A48;
+  }
+
+  html.dark .bg-\[\#18181B\] {
+    background-color: #00B875;
+  }
+
+  html.dark .bg-\[\#E7FBF2\],
+  html.dark .bg-\[\#EFFBF6\],
+  html.dark .bg-\[\#E9FBF3\],
+  html.dark .bg-\[\#E2F7EE\],
+  html.dark .bg-\[\#DFF8EC\],
+  html.dark .bg-\[\#DCF7EB\],
+  html.dark .bg-\[\#D8F3E5\],
+  html.dark .bg-\[\#D5F5E7\],
+  html.dark .bg-\[\#D4F6E6\],
+  html.dark .bg-\[\#D1FAE5\],
+  html.dark .bg-\[\#D1F5E4\] {
+    background-color: rgba(0, 184, 117, 0.14);
+  }
+
+  html.dark .bg-\[\#E7FBF2\]\/70 {
+    background-color: rgba(0, 184, 117, 0.12);
+  }
+
+  html.dark .bg-rose-50 {
+    background-color: rgba(244, 63, 94, 0.14);
+  }
+
+  html.dark .bg-amber-50,
+  html.dark .bg-amber-100 {
+    background-color: rgba(245, 158, 11, 0.16);
+  }
+
+  html.dark .bg-sky-50 {
+    background-color: rgba(14, 165, 233, 0.15);
+  }
+
+  html.dark .text-\[\#111827\],
+  html.dark .text-zinc-800 {
+    color: #F3F4F6;
+  }
+
+  html.dark .text-\[\#1B1464\] {
+    color: #E0E7FF;
+  }
+
+  html.dark .text-zinc-700 {
+    color: #E5E7EB;
+  }
+
+  html.dark .text-zinc-600 {
+    color: #CBD5E1;
+  }
+
+  html.dark .text-zinc-500 {
+    color: #9CA3AF;
+  }
+
+  html.dark .text-zinc-400 {
+    color: #8B95A5;
+  }
+
+  html.dark .text-\[\#0B5D3E\],
+  html.dark .text-\[\#008A54\],
+  html.dark .text-\[\#00A86B\] {
+    color: #34D399;
+  }
+
+  html.dark .text-rose-700,
+  html.dark .text-rose-600 {
+    color: #FB7185;
+  }
+
+  html.dark .border-zinc-100,
+  html.dark .border-zinc-200,
+  html.dark .border-zinc-200\/80,
+  html.dark .border-zinc-200\/90,
+  html.dark .border-zinc-300,
+  html.dark .border-zinc-300\/70 {
+    border-color: #272D38;
+  }
+
+  html.dark .border-rose-200,
+  html.dark .border-rose-100 {
+    border-color: rgba(244, 63, 94, 0.3);
+  }
+
+  html.dark .divide-zinc-100 > :not(:last-child),
+  html.dark .divide-zinc-200 > :not(:last-child) {
+    border-color: #272D38;
+  }
+
+  html.dark .ring-\[\#F4F5F7\] {
+    --tw-ring-color: #0F1216;
+  }
+
+  html.dark .ring-white {
+    --tw-ring-color: #171B21;
+  }
+
+  html.dark .hover\:bg-zinc-50:hover,
+  html.dark .hover\:bg-zinc-100:hover,
+  html.dark .hover\:bg-zinc-200\/70:hover,
+  html.dark .hover\:bg-black\/5:hover {
+    background-color: #232934;
+  }
+
+  html.dark .hover\:bg-rose-50:hover {
+    background-color: rgba(244, 63, 94, 0.2);
+  }
+
+  html.dark .hover\:bg-\[\#E7FBF2\]:hover,
+  html.dark .hover\:bg-\[\#E2F7EE\]:hover,
+  html.dark .hover\:bg-\[\#D5F5E7\]:hover {
+    background-color: rgba(0, 184, 117, 0.22);
+  }
+
+  html.dark .hover\:text-\[\#111827\]:hover,
+  html.dark .hover\:text-zinc-800:hover {
+    color: #FFFFFF;
+  }
 }
 
 /* Print stylesheet for receipts */
@@ -65,4 +248,82 @@
     color: #111827 !important;
     padding: 24px !important;
   }
+}
+
+/* Smooth OPay centered payment loader animations */
+@keyframes opayLoaderIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes opayLoaderSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes opayLoaderDash {
+  0% {
+    stroke-dasharray: 28 180;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 120 180;
+    stroke-dashoffset: -42;
+  }
+  100% {
+    stroke-dasharray: 28 180;
+    stroke-dashoffset: -176;
+  }
+}
+
+@keyframes opayLoaderPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes opayLoaderLogoBreath {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.opay-loader-card {
+  animation: opayLoaderIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.opay-loader-spin {
+  animation: opayLoaderSpin 1.15s linear infinite;
+}
+
+.opay-loader-dash {
+  animation: opayLoaderDash 1.5s ease-in-out infinite;
+}
+
+.opay-loader-pulse {
+  animation: opayLoaderPulse 1.8s ease-in-out infinite;
+}
+
+.opay-loader-logo {
+  animation: opayLoaderLogoBreath 1.8s ease-in-out infinite;
 }

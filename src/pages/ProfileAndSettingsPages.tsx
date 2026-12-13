@@ -9,8 +9,10 @@ import {
   Gauge,
   Info,
   Lock,
+  Moon,
   RotateCcw,
   ShieldCheck,
+  Sun,
   X,
 } from 'lucide-react';
 import {
@@ -68,38 +70,38 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
     title: string;
     right?: React.ReactNode;
   }) => (
-    <header className="px-4 py-3 flex items-center justify-between border-b border-white/5 bg-[#141516] sticky top-0 z-20">
+    <header className="px-4 py-3 flex items-center justify-between border-b border-zinc-100 bg-white sticky top-0 z-20">
       <button
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="p-2 -ml-2 rounded-full hover:bg-white/10"
+        className="p-2 -ml-2 rounded-full hover:bg-zinc-100 text-[#111827]"
       >
         <ArrowLeft className="w-5 h-5" />
       </button>
-      <h1 className="text-base font-bold text-white">{title}</h1>
+      <h1 className="text-base font-bold text-[#111827]">{title}</h1>
       <div className="min-w-[32px] flex justify-end">{right}</div>
     </header>
   );
 
-  // MY PROFILE (IMG_2331, IMG_2332)
+  // MY PROFILE
   if (route === 'profile') {
     const p = userState.profile;
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="My Profile" />
         <div className="p-4 space-y-4">
           {statusMsg && (
-            <div className="rounded-xl bg-[#153528] border border-[#00D67D]/40 px-3.5 py-2 text-xs text-[#00D67D] text-center">
+            <div className="rounded-xl bg-[#E7FBF2] border border-[#00B875]/30 px-3.5 py-2 text-xs text-[#00A86B] font-medium text-center">
               {statusMsg}
             </div>
           )}
 
           {/* Avatar & Account Number Card */}
-          <div className="rounded-2xl bg-[#222325] p-5 space-y-4">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-5 space-y-4">
             <div className="flex flex-col items-center">
               <label className="relative cursor-pointer group">
-                <div className="w-18 h-18 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-xl font-extrabold text-white overflow-hidden border-2 border-white/20">
+                <div className="w-18 h-18 rounded-full bg-gradient-to-br from-[#00B875] to-emerald-700 flex items-center justify-center text-xl font-extrabold text-white overflow-hidden border-2 border-[#E7FBF2]">
                   {p.avatarUrl ? (
                     <img
                       src={p.avatarUrl}
@@ -110,7 +112,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                     p.nickname.slice(0, 2).toUpperCase()
                   )}
                 </div>
-                <span className="absolute bottom-0 inset-x-0 bg-black/55 py-0.5 flex justify-center rounded-b-full">
+                <span className="absolute bottom-0 inset-x-0 bg-black/50 py-0.5 flex justify-center rounded-b-full">
                   <Camera className="w-3.5 h-3.5 text-white" />
                 </span>
                 <input
@@ -132,18 +134,18 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   }}
                 />
               </label>
-              <p className="mt-2.5 text-base font-bold">{p.nickname}</p>
+              <p className="mt-2.5 text-base font-bold text-[#111827]">{p.nickname}</p>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/5 text-sm">
-              <span className="text-zinc-300">OPay Account Number</span>
+            <div className="flex items-center justify-between pt-3 border-t border-zinc-100 text-sm">
+              <span className="text-zinc-500">OPay Account Number</span>
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(p.accountNumber);
                   notifyStatus('Account number copied.');
                 }}
-                className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 tabular-nums"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#111827] tabular-nums"
               >
                 <span>{p.accountNumber}</span>
                 <Copy className="w-3.5 h-3.5 text-zinc-400" />
@@ -151,9 +153,9 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
             </div>
 
             <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-300">Account Tier</span>
+              <span className="text-zinc-500">Account Tier</span>
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[#2E3033] px-2.5 py-0.5 text-xs font-bold text-zinc-200">
+                <span className="rounded-full bg-[#E7FBF2] px-2.5 py-0.5 text-xs font-bold text-[#00A86B]">
                   Tier {p.tier}
                 </span>
                 {p.tier < 3 && (
@@ -166,7 +168,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                       });
                       notifyStatus(`Simulated KYC upgraded to Tier ${p.tier + 1}!`);
                     }}
-                    className="rounded-full bg-white text-rose-500 text-xs font-bold px-2.5 py-0.5"
+                    className="rounded-full bg-rose-50 text-rose-500 border border-rose-200 text-xs font-bold px-2.5 py-0.5"
                   >
                     Upgrade &gt;
                   </button>
@@ -176,17 +178,17 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           </div>
 
           {/* Personal Info Rows */}
-          <div className="rounded-2xl bg-[#222325] divide-y divide-white/5 text-sm">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] divide-y divide-zinc-100 text-sm">
             <div className="px-4 py-3.5 flex items-start justify-between gap-4">
-              <span className="text-zinc-300 shrink-0">Full Name</span>
-              <span className="font-semibold text-right text-white">
+              <span className="text-zinc-500 shrink-0">Full Name</span>
+              <span className="font-semibold text-right text-[#111827]">
                 {p.fullName}
               </span>
             </div>
 
             <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-              <span className="text-zinc-300">Mobile Number</span>
-              <span className="font-semibold text-zinc-200 tabular-nums">
+              <span className="text-zinc-500">Mobile Number</span>
+              <span className="font-semibold text-[#111827] tabular-nums">
                 +234{p.phone}
               </span>
             </div>
@@ -197,23 +199,23 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                 setEditField('nickname');
                 setFieldVal(p.nickname);
               }}
-              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/5"
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
             >
-              <span className="text-zinc-300">Nickname</span>
-              <span className="inline-flex items-center gap-1 text-zinc-200 font-semibold">
+              <span className="text-zinc-500">Nickname</span>
+              <span className="inline-flex items-center gap-1 text-[#111827] font-semibold">
                 <span>{p.nickname}</span>
-                <ChevronRight className="w-4 h-4 text-zinc-500" />
+                <ChevronRight className="w-4 h-4 text-zinc-400" />
               </span>
             </button>
 
             <div className="px-4 py-3.5 flex items-center justify-between">
-              <span className="text-zinc-300">Gender</span>
-              <span className="font-semibold text-zinc-200">{p.gender}</span>
+              <span className="text-zinc-500">Gender</span>
+              <span className="font-semibold text-[#111827]">{p.gender}</span>
             </div>
 
             <div className="px-4 py-3.5 flex items-center justify-between">
-              <span className="text-zinc-300">Date of birth</span>
-              <span className="font-semibold text-zinc-200 tabular-nums">
+              <span className="text-zinc-500">Date of birth</span>
+              <span className="font-semibold text-[#111827] tabular-nums">
                 **-**-{p.dob.slice(-2)}
               </span>
             </div>
@@ -224,16 +226,16 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                 setEditField('email');
                 setFieldVal(p.email);
               }}
-              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/5"
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
             >
-              <span className="text-zinc-300">Email</span>
-              <span className="inline-flex items-center gap-1 text-zinc-200 font-semibold">
+              <span className="text-zinc-500">Email</span>
+              <span className="inline-flex items-center gap-1 text-[#111827] font-semibold">
                 <span>
                   {userState.settings.privacyMaskDetails
                     ? maskEmailDisplay(p.email)
                     : maskEmailDisplay(p.email)}
                 </span>
-                <ChevronRight className="w-4 h-4 text-zinc-500" />
+                <ChevronRight className="w-4 h-4 text-zinc-400" />
               </span>
             </button>
 
@@ -243,12 +245,12 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                 setEditField('address');
                 setFieldVal(p.address);
               }}
-              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/5"
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
             >
-              <span className="text-zinc-300">Address</span>
-              <span className="inline-flex items-center gap-1 text-zinc-400 text-xs max-w-[55%] truncate">
+              <span className="text-zinc-500">Address</span>
+              <span className="inline-flex items-center gap-1 text-zinc-600 text-xs max-w-[55%] truncate">
                 <span className="truncate">{p.address}</span>
-                <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
               </span>
             </button>
           </div>
@@ -256,18 +258,18 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           <button
             type="button"
             onClick={() =>
-              notifyStatus(`Linked demo account: OPay (${maskPhoneDisplay(p.phone)})`)
+              notifyStatus(`Linked account: OPay (${maskPhoneDisplay(p.phone)})`)
             }
-            className="w-full rounded-2xl bg-[#222325] px-4 py-3.5 flex items-center justify-between text-sm font-medium"
+            className="w-full rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-4 py-3.5 flex items-center justify-between text-sm font-medium text-[#111827] hover:bg-zinc-50 transition"
           >
             <span>My Other Accounts</span>
-            <ChevronRight className="w-4 h-4 text-zinc-500" />
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
           </button>
         </div>
 
         {editField && (
-          <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-            <div className="w-full max-w-sm rounded-3xl bg-[#222325] border border-white/10 p-5 text-white">
+          <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-100 p-5 text-[#111827] shadow-xl">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-base font-bold capitalize">
                   Update {editField}
@@ -275,7 +277,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditField(null)}
-                  className="p-1 rounded-full hover:bg-white/10"
+                  className="p-1 rounded-full hover:bg-zinc-100 text-zinc-500"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -284,7 +286,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                 type="text"
                 value={fieldVal}
                 onChange={(e) => setFieldVal(e.target.value)}
-                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm text-white outline-none"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none"
               />
               <button
                 type="button"
@@ -294,7 +296,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   setEditField(null);
                   notifyStatus(`Updated ${editField} in local profile.`);
                 }}
-                className="mt-4 w-full h-11 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+                className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
               >
                 Save Changes
               </button>
@@ -311,14 +313,14 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
       notifFilter === 'All' ? true : n.category === notifFilter
     );
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header
           title="Notifications"
           right={
             <button
               type="button"
               onClick={() => onMarkNotificationsRead()}
-              className="text-xs font-semibold text-[#00D67D] inline-flex items-center gap-1 whitespace-nowrap"
+              className="text-xs font-semibold text-[#00A86B] inline-flex items-center gap-1 whitespace-nowrap"
             >
               <CheckCheck className="w-3.5 h-3.5" />
               <span>Read All</span>
@@ -334,10 +336,10 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setNotifFilter(cat)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                     notifFilter === cat
-                      ? 'bg-[#00D67D] text-[#0B1711]'
-                      : 'bg-[#222325] text-zinc-300'
+                      ? 'bg-[#00B875] text-white'
+                      : 'bg-white text-zinc-600 border border-zinc-200'
                   }`}
                 >
                   {cat}
@@ -360,27 +362,27 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                     if (tx) onOpenTransaction(tx);
                   }
                 }}
-                className={`w-full rounded-2xl p-4 text-left transition border ${
+                className={`w-full rounded-2xl p-4 text-left transition border shadow-[0_1px_4px_rgba(0,0,0,0.04)] ${
                   n.read
-                    ? 'bg-[#222325] border-transparent'
-                    : 'bg-[#182922] border-[#00D67D]/30'
+                    ? 'bg-white border-transparent'
+                    : 'bg-[#E7FBF2]/70 border-[#00B875]/30'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#00D67D]">
+                  <span className="text-xs font-bold text-[#00A86B]">
                     {n.category}
                   </span>
                   <span className="text-[11px] text-zinc-400 tabular-nums">
                     {new Date(n.createdAt).toLocaleString()}
                   </span>
                 </div>
-                <p className="mt-1 text-sm font-bold text-white flex items-center gap-2">
+                <p className="mt-1 text-sm font-bold text-[#111827] flex items-center gap-2">
                   <span>{n.title}</span>
                   {!n.read && (
-                    <span className="w-2 h-2 rounded-full bg-[#00D67D] shrink-0" />
+                    <span className="w-2 h-2 rounded-full bg-[#00B875] shrink-0" />
                   )}
                 </p>
-                <p className="mt-1 text-xs text-zinc-300 leading-relaxed">
+                <p className="mt-1 text-xs text-zinc-600 leading-relaxed">
                   {n.body}
                 </p>
               </button>
@@ -400,44 +402,44 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
     }[userState.profile.tier];
 
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header
           title={
             route === 'account-limits' ? 'Account Limits' : 'Security Center'
           }
         />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#153528] border border-[#00D67D]/30 p-4 flex items-center gap-3">
+          <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/30 p-4 flex items-center gap-3">
             {route === 'account-limits' ? (
-              <Gauge className="w-8 h-8 text-[#00D67D] shrink-0" />
+              <Gauge className="w-8 h-8 text-[#00A86B] shrink-0" />
             ) : (
-              <ShieldCheck className="w-8 h-8 text-[#00D67D] shrink-0" />
+              <ShieldCheck className="w-8 h-8 text-[#00A86B] shrink-0" />
             )}
             <div>
-              <p className="text-sm font-bold text-white">
+              <p className="text-sm font-bold text-[#111827]">
                 Account Tier {userState.profile.tier} Active
               </p>
-              <p className="text-xs text-zinc-200 mt-0.5">
+              <p className="text-xs text-zinc-600 mt-0.5">
                 Single Transfer: {tierLimits.single} · Daily: {tierLimits.daily}
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3 text-xs">
-            <h2 className="text-sm font-bold text-white">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3 text-xs">
+            <h2 className="text-sm font-bold text-[#111827]">
               Educational Security Checklist
             </h2>
             <div className="flex items-center justify-between py-1">
-              <span className="text-zinc-300">4-Digit Payment PIN</span>
-              <span className="text-[#00D67D] font-bold">Protected</span>
+              <span className="text-zinc-600">4-Digit Payment PIN</span>
+              <span className="text-[#00A86B] font-bold">Protected</span>
             </div>
             <div className="flex items-center justify-between py-1">
-              <span className="text-zinc-300">6-Digit Login Password</span>
-              <span className="text-[#00D67D] font-bold">Enabled</span>
+              <span className="text-zinc-600">6-Digit Login Password</span>
+              <span className="text-[#00A86B] font-bold">Enabled</span>
             </div>
             <div className="flex items-center justify-between py-1">
-              <span className="text-zinc-300">Max Wallet Balance</span>
-              <span className="text-white font-bold">{tierLimits.balance}</span>
+              <span className="text-zinc-600">Max Wallet Balance</span>
+              <span className="text-[#111827] font-bold">{tierLimits.balance}</span>
             </div>
           </div>
         </div>
@@ -449,30 +451,65 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   const s = userState.settings;
   const p = userState.profile;
   return (
-    <div className="min-h-full bg-[#141516] text-white pb-10">
+    <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-10">
       <Header title="Settings" />
       <div className="p-4 space-y-4">
         {statusMsg && (
-          <div className="rounded-xl bg-[#153528] border border-[#00D67D]/40 px-3.5 py-2 text-xs text-[#00D67D] text-center">
+          <div className="rounded-xl bg-[#E7FBF2] border border-[#00B875]/30 px-3.5 py-2 text-xs text-[#00A86B] font-medium text-center">
             {statusMsg}
           </div>
         )}
 
+        {/* Appearance / Dark Mode */}
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#E7FBF2] text-[#00A86B] flex items-center justify-center shrink-0">
+              {s.darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#111827]">Dark Mode</p>
+              <p className="text-xs text-zinc-500 truncate">
+                {s.darkMode ? 'Dark theme active' : 'Switch to dark appearance'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(s.darkMode)}
+            aria-label="Dark Mode"
+            onClick={async () => {
+              const nextDark = !s.darkMode;
+              await onUpdateSettings({...s, darkMode: nextDark});
+              notifyStatus(nextDark ? 'Dark mode enabled.' : 'Light mode enabled.');
+            }}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+              s.darkMode ? 'bg-[#00B875]' : 'bg-zinc-200'
+            }`}
+          >
+            <span
+              className={`keep-light inline-block h-6 w-6 transform rounded-full bg-white shadow-xs transition-transform ${
+                s.darkMode ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
         {/* Security & PIN */}
-        <div className="rounded-2xl bg-[#222325] divide-y divide-white/5 text-sm">
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] divide-y divide-zinc-100 text-sm">
           <button
             type="button"
             onClick={() => {
               setEditField('password');
               setFieldVal('');
             }}
-            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/5"
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
           >
-            <span className="flex items-center gap-3">
-              <Lock className="w-4 h-4 text-[#00D67D]" />
+            <span className="flex items-center gap-3 text-[#111827] font-medium">
+              <Lock className="w-4 h-4 text-[#00A86B]" />
               <span>Change 6-Digit Login Password</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-zinc-500" />
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
           </button>
 
           <button
@@ -481,13 +518,13 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               setEditField('pin');
               setFieldVal('');
             }}
-            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-white/5"
+            className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
           >
-            <span className="flex items-center gap-3">
-              <ShieldCheck className="w-4 h-4 text-[#00D67D]" />
+            <span className="flex items-center gap-3 text-[#111827] font-medium">
+              <ShieldCheck className="w-4 h-4 text-[#00A86B]" />
               <span>Change 4-Digit Payment PIN</span>
             </span>
-            <ChevronRight className="w-4 h-4 text-zinc-500" />
+            <ChevronRight className="w-4 h-4 text-zinc-400" />
           </button>
 
           {(
@@ -502,9 +539,9 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           ).map((toggle) => (
             <label
               key={toggle.key}
-              className="px-4 py-3.5 flex items-center justify-between cursor-pointer"
+              className="px-4 py-3.5 flex items-center justify-between cursor-pointer hover:bg-zinc-50 transition"
             >
-              <span className="flex items-center gap-3 text-zinc-100">
+              <span className="flex items-center gap-3 text-[#111827]">
                 <Bell className="w-4 h-4 text-zinc-400" />
                 <span>{toggle.label}</span>
               </span>
@@ -515,21 +552,21 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   await onUpdateSettings({...s, [toggle.key]: e.target.checked});
                   notifyStatus('Preferences saved locally.');
                 }}
-                className="accent-[#00D67D] w-4 h-4"
+                className="accent-[#00B875] w-4 h-4"
               />
             </label>
           ))}
         </div>
 
         {/* PWA Installation & App Info */}
-        <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <Info className="w-4 h-4 text-[#00D67D]" />
+              <Info className="w-4 h-4 text-[#00A86B]" />
               <div>
-                <p className="text-sm font-bold">OPay Educational PWA</p>
-                <p className="text-[11px] text-zinc-400">
-                  Offline-ready · IndexedDB local storage
+                <p className="text-sm font-bold text-[#111827]">OPay Mobile PWA</p>
+                <p className="text-[11px] text-zinc-500">
+                  Offline-ready · Secure local storage
                 </p>
               </div>
             </div>
@@ -540,27 +577,27 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
             type="button"
             onClick={async () => {
               await onResetDemoData();
-              notifyStatus('Demo balances & transactions restored to default.');
+              notifyStatus('Balances & transactions restored to default.');
             }}
-            className="w-full h-11 rounded-xl bg-[#2B2D30] hover:bg-[#34373B] text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-xl bg-[#F4F5F7] hover:bg-zinc-200/70 text-xs font-semibold text-[#111827] flex items-center justify-center gap-2 transition"
           >
-            <RotateCcw className="w-4 h-4 text-[#00D67D]" />
-            <span>Reset Simulated Demo Data</span>
+            <RotateCcw className="w-4 h-4 text-[#00A86B]" />
+            <span>Reset Default Data</span>
           </button>
         </div>
 
         <button
           type="button"
           onClick={onSignOut}
-          className="w-full h-12 rounded-2xl bg-[#222325] hover:bg-[#2A2C2F] text-rose-500 font-bold text-sm"
+          className="w-full h-12 rounded-2xl bg-white hover:bg-rose-50 shadow-[0_1px_4px_rgba(0,0,0,0.04)] text-rose-500 font-bold text-sm transition"
         >
           Sign Out
         </button>
       </div>
 
       {editField && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#222325] border border-white/10 p-5 text-white">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-100 p-5 text-[#111827] shadow-xl">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-bold">
                 {editField === 'pin'
@@ -570,7 +607,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               <button
                 type="button"
                 onClick={() => setEditField(null)}
-                className="p-1 rounded-full hover:bg-white/10"
+                className="p-1 rounded-full hover:bg-zinc-100 text-zinc-500"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -582,7 +619,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               value={fieldVal}
               onChange={(e) => setFieldVal(e.target.value.replace(/\D/g, ''))}
               placeholder={editField === 'pin' ? 'Enter 4 digits' : 'Enter 6 digits'}
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm text-white outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none tabular-nums"
             />
             <button
               type="button"
@@ -602,7 +639,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   `${editField === 'pin' ? 'Payment PIN' : 'Login Password'} updated.`
                 );
               }}
-              className="mt-4 w-full h-11 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+              className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
             >
               Save
             </button>

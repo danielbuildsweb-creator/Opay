@@ -19,13 +19,78 @@ async function startServer() {
     res.json({ok: true});
   });
 
-  app.get('/api/monnify/banks', async (_req, res) => {
+  const handleBanks = async (_req: express.Request, res: express.Response) => {
     const result = await monnifyClient.getBanks();
     res.status(result.status).json({
       ok: result.ok,
       source: result.source ?? 'catalog',
       banks: result.data ?? [],
+      ...(result.code ? {code: result.code} : {}),
+      ...(result.error ? {error: result.error} : {}),
     });
+  };
+
+  app.get('/api/banks', handleBanks);
+  app.get('/api/monnify/banks', handleBanks);
+
+  const logoImageCache = new Map<
+    string,
+    {buffer: Buffer; contentType: string; expiresAtMs: number}
+  >();
+
+  app.get('/api/bank-logo', async (req, res) => {
+    const rawUrl = String(req.query?.url ?? '').trim();
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      res.status(400).end();
+      return;
+    }
+
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'nigerianbanks.xyz' ||
+      !parsed.pathname.startsWith('/logo/')
+    ) {
+      res.status(403).end();
+      return;
+    }
+
+    const cacheKey = parsed.toString();
+    const cached = logoImageCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAtMs) {
+      res.setHeader('Content-Type', cached.contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.status(200).send(cached.buffer);
+      return;
+    }
+
+    try {
+      const upstream = await fetch(cacheKey, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status).end();
+        return;
+      }
+      const contentType = upstream.headers.get('content-type') || 'image/png';
+      if (!contentType.startsWith('image/')) {
+        res.status(415).end();
+        return;
+      }
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      logoImageCache.set(cacheKey, {
+        buffer,
+        contentType,
+        expiresAtMs: Date.now() + 24 * 60 * 60 * 1000,
+      });
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.status(200).send(buffer);
+    } catch {
+      res.status(502).end();
+    }
   });
 
   const handleValidate = async (
@@ -57,6 +122,10 @@ async function startServer() {
 
     res.status(200).json({
       ok: true,
+      accountName: result.data.accountName,
+      accountNumber: result.data.accountNumber,
+      bankCode: result.data.bankCode,
+      bankName: result.data.bankName,
       data: {
         accountName: result.data.accountName,
         accountNumber: result.data.accountNumber,
@@ -66,6 +135,8 @@ async function startServer() {
     });
   };
 
+  app.get('/api/resolve-account', handleValidate);
+  app.post('/api/resolve-account', handleValidate);
   app.get('/api/monnify/account/validate', handleValidate);
   app.post('/api/monnify/account/validate', handleValidate);
 
@@ -73,6 +144,35 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    // Recover any browser still holding a stale dev-sw.js or sw.js registration
+    // from earlier sessions so it never serves cached HTML/assets in dev preview.
+    const cleanupSwScript = [
+      "self.addEventListener('install', () => self.skipWaiting());",
+      "self.addEventListener('activate', (event) => {",
+      '  event.waitUntil((async () => {',
+      '    try {',
+      '      const keys = await caches.keys();',
+      '      await Promise.all(keys.map((k) => caches.delete(k)));',
+      '    } catch {}',
+      '    try {',
+      '      await self.registration.unregister();',
+      '    } catch {}',
+      '    try {',
+      "      const clients = await self.clients.matchAll({type: 'window'});",
+      '      for (const client of clients) {',
+      '        try { client.navigate(client.url); } catch {}',
+      '      }',
+      '    } catch {}',
+      '  })());',
+      '});',
+    ].join('\n');
+
+    app.get(['/dev-sw.js', '/sw.js'], (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.status(200).send(cleanupSwScript);
+    });
+
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {
@@ -86,8 +186,31 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get(/^(?!\/api\/).*/, (_req, res) => {
+      app.use(
+        express.static(distDir, {
+          setHeaders: (res, filePath) => {
+            if (
+              filePath.endsWith('index.html') ||
+              filePath.endsWith('sw.js') ||
+              filePath.endsWith('manifest.webmanifest')
+            ) {
+              res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+            }
+          },
+        })
+      );
+      app.get(/^(?!\/api\/).*/, (req, res) => {
+        // Never fall back missing static assets or internal auth endpoints to HTML
+        if (
+          req.path.startsWith('/assets/') ||
+          req.path.startsWith('/__') ||
+          req.path.startsWith('/_aistudio') ||
+          /\.[a-zA-Z0-9]+$/.test(req.path)
+        ) {
+          res.status(404).end();
+          return;
+        }
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }

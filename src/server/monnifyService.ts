@@ -1,8 +1,47 @@
+import {
+  fetchNigerianBankLogos,
+  mergeBankLogos,
+  type NigerianBankLogoEntry,
+} from './bankLogos';
+
 export const MONNIFY_SANDBOX_BASE_URL = 'https://sandbox.monnify.com';
+export const MONNIFY_LIVE_BASE_URL = 'https://api.monnify.com';
+
+const ALLOWED_MONNIFY_BASE_URLS = new Set([
+  MONNIFY_SANDBOX_BASE_URL,
+  MONNIFY_LIVE_BASE_URL,
+]);
+
+export function resolveMonnifyBaseUrl(rawBaseUrl?: string): {
+  ok: true;
+  baseUrl: string;
+} | {
+  ok: false;
+  error: string;
+} {
+  const candidate = (
+    rawBaseUrl ??
+    process.env.BASE_URL ??
+    process.env.MONNIFY_BASE_URL ??
+    MONNIFY_SANDBOX_BASE_URL
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  if (!ALLOWED_MONNIFY_BASE_URLS.has(candidate)) {
+    return {
+      ok: false,
+      error: `Unsupported BASE_URL "${candidate}". Use https://sandbox.monnify.com or https://api.monnify.com.`,
+    };
+  }
+
+  return {ok: true, baseUrl: candidate};
+}
 
 export interface MonnifyBank {
   code: string;
   name: string;
+  logo?: string | null;
   ussdTemplate?: string | null;
   baseUssdCode?: string | null;
   transferUssdTemplate?: string | null;
@@ -21,7 +60,7 @@ export interface MonnifyServiceResult<T> {
   code?: string;
   error?: string;
   data?: T;
-  source?: 'monnify_sandbox' | 'catalog';
+  source?: 'monnify_sandbox' | 'monnify_live' | 'catalog';
 }
 
 export const SUPPORTED_MONNIFY_BANKS: MonnifyBank[] = [
@@ -96,7 +135,8 @@ export function validateEnquiryInput(
 }
 
 export function extractMonnifyAccountDetails(
-  payload: unknown
+  payload: unknown,
+  fallbackBankName?: string
 ): MonnifyValidatedAccount | null {
   if (!payload || typeof payload !== 'object') return null;
   const root = payload as Record<string, unknown>;
@@ -110,7 +150,13 @@ export function extractMonnifyAccountDetails(
   const accountNumber =
     typeof r.accountNumber === 'string' ? r.accountNumber.trim() : '';
   const bankCode = typeof r.bankCode === 'string' ? r.bankCode.trim() : '';
-  const bankName = typeof r.bankName === 'string' ? r.bankName.trim() : '';
+  const rawBankName = typeof r.bankName === 'string' ? r.bankName.trim() : '';
+  const bankName =
+    rawBankName && rawBankName.toLowerCase() !== 'verified bank'
+      ? rawBankName
+      : typeof fallbackBankName === 'string' && fallbackBankName.trim()
+        ? fallbackBankName.trim()
+        : '';
 
   if (!accountName || !accountNumber || !bankCode) {
     return null;
@@ -120,43 +166,76 @@ export function extractMonnifyAccountDetails(
     accountName,
     accountNumber,
     bankCode,
-    bankName: bankName || 'Verified Bank',
+    bankName: bankName || `Bank (${bankCode})`,
   };
 }
 
 export interface MonnifyClientOptions {
   apiKey?: string;
   secretKey?: string;
+  baseUrl?: string;
   fetchImpl?: typeof fetch;
+  logoFetchImpl?: typeof fetch;
   nowMs?: () => number;
   timeoutMs?: number;
 }
 
 export function createMonnifyClient(options: MonnifyClientOptions = {}) {
   const fetchFn = options.fetchImpl ?? fetch;
+  const logoFetchFn = options.logoFetchImpl ?? fetchFn;
   const getNow = options.nowMs ?? (() => Date.now());
   const timeoutMs = options.timeoutMs ?? 12000;
 
-  let cachedToken: {token: string; expiresAtMs: number} | null = null;
-  let cachedBanks: {banks: MonnifyBank[]; expiresAtMs: number} | null = null;
+  let cachedToken: {token: string; expiresAtMs: number; baseUrl: string} | null =
+    null;
+  let cachedBanks: {
+    banks: MonnifyBank[];
+    expiresAtMs: number;
+    source: 'monnify_sandbox' | 'monnify_live';
+  } | null = null;
+  let cachedLogos: {
+    entries: NigerianBankLogoEntry[];
+    expiresAtMs: number;
+  } | null = null;
 
   const getCredentials = () => {
-    const apiKey = (options.apiKey ?? process.env.MONNIFY_API_KEY ?? '').trim();
+    const apiKey = (
+      options.apiKey ??
+      process.env.API_KEY ??
+      process.env.MONNIFY_API_KEY ??
+      ''
+    ).trim();
     const secretKey = (
       options.secretKey ??
+      process.env.SECRET_KEY ??
       process.env.MONNIFY_SECRET_KEY ??
       ''
     ).trim();
     return {apiKey, secretKey};
   };
 
+  const getBaseUrlInfo = () => resolveMonnifyBaseUrl(options.baseUrl);
+
   async function authenticate(forceRefresh = false): Promise<{
     ok: boolean;
     token?: string;
+    baseUrl?: string;
     status: number;
     code?: string;
     error?: string;
   }> {
+    const baseInfo = getBaseUrlInfo();
+    if (!baseInfo.ok) {
+      console.error('[Monnify Config Error]', baseInfo.error);
+      return {
+        ok: false,
+        status: 500,
+        code: 'MONNIFY_INVALID_BASE_URL',
+        error: baseInfo.error,
+      };
+    }
+
+    const baseUrl = baseInfo.baseUrl;
     const {apiKey, secretKey} = getCredentials();
     if (!apiKey || !secretKey) {
       return {
@@ -164,17 +243,22 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
         status: 503,
         code: 'MONNIFY_CREDENTIALS_MISSING',
         error:
-          'Monnify sandbox credentials (MONNIFY_API_KEY and MONNIFY_SECRET_KEY) are not configured on the server.',
+          'Monnify API credentials (API_KEY and SECRET_KEY) are not configured on the server.',
       };
     }
 
-    if (!forceRefresh && cachedToken && getNow() < cachedToken.expiresAtMs) {
-      return {ok: true, status: 200, token: cachedToken.token};
+    if (
+      !forceRefresh &&
+      cachedToken &&
+      cachedToken.baseUrl === baseUrl &&
+      getNow() < cachedToken.expiresAtMs
+    ) {
+      return {ok: true, status: 200, token: cachedToken.token, baseUrl};
     }
 
     const encoded = Buffer.from(`${apiKey}:${secretKey}`).toString('base64');
     try {
-      const res = await fetchFn(`${MONNIFY_SANDBOX_BASE_URL}/api/v1/auth/login`, {
+      const res = await fetchFn(`${baseUrl}/api/v1/auth/login`, {
         method: 'POST',
         headers: {
           Authorization: `Basic ${encoded}`,
@@ -188,15 +272,26 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
         unknown
       > | null;
 
+      // Log Monnify auth response without ever exposing secrets or raw token
+      console.log('[Monnify /api/v1/auth/login response]', {
+        baseUrl,
+        httpStatus: res.status,
+        requestSuccessful: body?.requestSuccessful,
+        responseCode: body?.responseCode,
+        responseMessage: body?.responseMessage,
+      });
+
       if (!res.ok || body?.requestSuccessful !== true) {
-        const msg =
-          typeof body?.responseMessage === 'string'
-            ? body.responseMessage
-            : `Monnify sandbox authentication failed (HTTP ${res.status}).`;
+        const isWrongKeys = res.status === 401 || res.status === 403;
+        const msg = isWrongKeys
+          ? 'Wrong Monnify API credentials (invalid API_KEY or SECRET_KEY).'
+          : typeof body?.responseMessage === 'string' && body.responseMessage.trim()
+            ? body.responseMessage.trim()
+            : `Monnify authentication failed (HTTP ${res.status}).`;
         return {
           ok: false,
-          status: res.status === 401 || res.status === 403 ? 502 : 502,
-          code: 'MONNIFY_AUTH_FAILED',
+          status: isWrongKeys ? 401 : 502,
+          code: isWrongKeys ? 'MONNIFY_INVALID_CREDENTIALS' : 'MONNIFY_AUTH_FAILED',
           error: msg,
         };
       }
@@ -214,17 +309,19 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
           ok: false,
           status: 502,
           code: 'MONNIFY_AUTH_FAILED',
-          error: 'Monnify sandbox authentication did not return an access token.',
+          error: 'Monnify authentication did not return an access token.',
         };
       }
 
       cachedToken = {
         token: accessToken,
         expiresAtMs: getNow() + (expiresIn - 60) * 1000,
+        baseUrl,
       };
 
-      return {ok: true, status: 200, token: accessToken};
+      return {ok: true, status: 200, token: accessToken, baseUrl};
     } catch (err) {
+      console.error('[Monnify /api/v1/auth/login network error]', err);
       const isTimeout =
         err instanceof Error &&
         (err.name === 'TimeoutError' || err.name === 'AbortError');
@@ -233,48 +330,97 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
         status: isTimeout ? 504 : 502,
         code: isTimeout ? 'MONNIFY_TIMEOUT' : 'MONNIFY_NETWORK_ERROR',
         error: isTimeout
-          ? 'Timed out while authenticating with Monnify Sandbox.'
-          : 'Network error while connecting to Monnify Sandbox authentication.',
+          ? 'Network timeout while authenticating with Monnify API.'
+          : 'Network failure while connecting to Monnify authentication endpoint.',
       };
     }
   }
 
-  async function getBanks(): Promise<MonnifyServiceResult<MonnifyBank[]>> {
+  async function getLogoEntries(): Promise<NigerianBankLogoEntry[]> {
+    if (cachedLogos && getNow() < cachedLogos.expiresAtMs) {
+      return cachedLogos.entries;
+    }
+    const entries = await fetchNigerianBankLogos(
+      logoFetchFn,
+      Math.min(timeoutMs, 5000)
+    );
+    if (entries.length > 0) {
+      cachedLogos = {
+        entries,
+        expiresAtMs: getNow() + 6 * 60 * 60 * 1000,
+      };
+    }
+    return entries;
+  }
+
+  async function getMonnifyBanksRaw(): Promise<{
+    banks: MonnifyBank[];
+    source: 'monnify_sandbox' | 'monnify_live' | 'catalog';
+    code?: string;
+    error?: string;
+  }> {
     if (cachedBanks && getNow() < cachedBanks.expiresAtMs) {
       return {
-        ok: true,
-        status: 200,
-        data: cachedBanks.banks,
-        source: 'monnify_sandbox',
+        banks: cachedBanks.banks,
+        source: cachedBanks.source,
       };
     }
 
     const auth = await authenticate();
-    if (!auth.ok || !auth.token) {
+    if (!auth.ok || !auth.token || !auth.baseUrl) {
       return {
-        ok: true,
-        status: 200,
-        data: SUPPORTED_MONNIFY_BANKS,
+        code: auth.code,
+        error: auth.error,
+        banks: SUPPORTED_MONNIFY_BANKS,
         source: 'catalog',
       };
     }
 
-    try {
-      const res = await fetchFn(`${MONNIFY_SANDBOX_BASE_URL}/api/v1/banks`, {
+    const source =
+      auth.baseUrl === MONNIFY_LIVE_BASE_URL
+        ? 'monnify_live'
+        : 'monnify_sandbox';
+
+    const fetchBanksWithToken = async (token: string) =>
+      fetchFn(`${auth.baseUrl}/api/v1/banks`, {
         method: 'GET',
         headers: {
-          Authorization: `Bearer ${auth.token}`,
+          Authorization: `Bearer ${token}`,
           Accept: 'application/json',
         },
         signal: AbortSignal.timeout(timeoutMs),
       });
+
+    try {
+      let res = await fetchBanksWithToken(auth.token);
+
+      if (res.status === 401) {
+        cachedToken = null;
+        const refreshed = await authenticate(true);
+        if (refreshed.ok && refreshed.token) {
+          res = await fetchBanksWithToken(refreshed.token);
+        }
+      }
 
       const body = (await res.json().catch(() => null)) as Record<
         string,
         unknown
       > | null;
 
-      if (res.ok && body?.requestSuccessful === true && Array.isArray(body.responseBody)) {
+      console.log('[Monnify /api/v1/banks response]', {
+        httpStatus: res.status,
+        requestSuccessful: body?.requestSuccessful,
+        responseMessage: body?.responseMessage,
+        bankCount: Array.isArray(body?.responseBody)
+          ? body.responseBody.length
+          : 0,
+      });
+
+      if (
+        res.ok &&
+        body?.requestSuccessful === true &&
+        Array.isArray(body.responseBody)
+      ) {
         const mapped: MonnifyBank[] = body.responseBody
           .filter(
             (b): b is Record<string, unknown> =>
@@ -297,24 +443,42 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
           }));
 
         if (mapped.length > 0) {
-          cachedBanks = {banks: mapped, expiresAtMs: getNow() + 10 * 60 * 1000};
+          cachedBanks = {
+            banks: mapped,
+            expiresAtMs: getNow() + 10 * 60 * 1000,
+            source,
+          };
           return {
-            ok: true,
-            status: 200,
-            data: mapped,
-            source: 'monnify_sandbox',
+            banks: mapped,
+            source,
           };
         }
       }
-    } catch {
-      // Fallback safely to static Monnify bank code catalog
+    } catch (err) {
+      console.error('[Monnify /api/v1/banks network error]', err);
     }
+
+    return {
+      banks: SUPPORTED_MONNIFY_BANKS,
+      source: 'catalog',
+    };
+  }
+
+  async function getBanks(): Promise<MonnifyServiceResult<MonnifyBank[]>> {
+    const [monnifyResult, logoEntries] = await Promise.all([
+      getMonnifyBanksRaw(),
+      getLogoEntries(),
+    ]);
+
+    const mergedBanks = mergeBankLogos(monnifyResult.banks, logoEntries);
 
     return {
       ok: true,
       status: 200,
-      data: SUPPORTED_MONNIFY_BANKS,
-      source: 'catalog',
+      ...(monnifyResult.code ? {code: monnifyResult.code} : {}),
+      ...(monnifyResult.error ? {error: monnifyResult.error} : {}),
+      data: mergedBanks,
+      source: monnifyResult.source,
     };
   }
 
@@ -338,7 +502,7 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
     }
 
     let auth = await authenticate();
-    if (!auth.ok || !auth.token) {
+    if (!auth.ok || !auth.token || !auth.baseUrl) {
       return {
         ok: false,
         status: auth.status,
@@ -347,9 +511,14 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
       };
     }
 
+    const source =
+      auth.baseUrl === MONNIFY_LIVE_BASE_URL
+        ? 'monnify_live'
+        : 'monnify_sandbox';
+
     const url = new URL(
       '/api/v2/disbursements/account/validate',
-      MONNIFY_SANDBOX_BASE_URL
+      auth.baseUrl
     );
     url.searchParams.set('accountNumber', inputCheck.accountNumber);
     url.searchParams.set('bankCode', inputCheck.bankCode);
@@ -368,6 +537,9 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
       let res = await runRequest(auth.token);
 
       if (res.status === 401) {
+        console.warn(
+          '[Monnify /api/v2/disbursements/account/validate] 401 received — refreshing expired token'
+        );
         cachedToken = null;
         auth = await authenticate(true);
         if (!auth.ok || !auth.token) {
@@ -386,13 +558,30 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
         unknown
       > | null;
 
-      const extracted = extractMonnifyAccountDetails(body);
+      console.log('[Monnify /api/v2/disbursements/account/validate response]', {
+        httpStatus: res.status,
+        body,
+      });
+
+      const matchedBank =
+        knownBanks.find((b) => b.code === inputCheck.bankCode) ??
+        SUPPORTED_MONNIFY_BANKS.find((b) => b.code === inputCheck.bankCode);
+      const extracted = extractMonnifyAccountDetails(body, matchedBank?.name);
       if (res.ok && extracted) {
         return {
           ok: true,
           status: 200,
           data: extracted,
-          source: 'monnify_sandbox',
+          source,
+        };
+      }
+
+      if (res.status === 401) {
+        return {
+          ok: false,
+          status: 401,
+          code: 'MONNIFY_TOKEN_EXPIRED',
+          error: 'Monnify access token expired or was rejected after refresh.',
         };
       }
 
@@ -401,9 +590,15 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
           ? body.responseMessage.trim()
           : `Monnify account validation failed (HTTP ${res.status}).`;
 
+      const isInvalidAccount =
+        res.status === 404 ||
+        res.status === 400 ||
+        res.status === 422 ||
+        body?.requestSuccessful === false;
+
       const status =
         res.status >= 400 && res.status < 500
-          ? res.status === 401 || res.status === 403
+          ? res.status === 403
             ? 502
             : res.status
           : 502;
@@ -411,13 +606,14 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
       return {
         ok: false,
         status,
-        code:
-          res.status === 404 || res.status === 400 || res.status === 422
-            ? 'ACCOUNT_NOT_FOUND'
-            : 'MONNIFY_API_ERROR',
+        code: isInvalidAccount ? 'ACCOUNT_NOT_FOUND' : 'MONNIFY_API_ERROR',
         error: apiMessage,
       };
     } catch (err) {
+      console.error(
+        '[Monnify /api/v2/disbursements/account/validate network error]',
+        err
+      );
       const isTimeout =
         err instanceof Error &&
         (err.name === 'TimeoutError' || err.name === 'AbortError');
@@ -426,8 +622,8 @@ export function createMonnifyClient(options: MonnifyClientOptions = {}) {
         status: isTimeout ? 504 : 502,
         code: isTimeout ? 'MONNIFY_TIMEOUT' : 'MONNIFY_NETWORK_ERROR',
         error: isTimeout
-          ? 'Request to Monnify Sandbox timed out. Please try again.'
-          : 'Unable to reach Monnify Sandbox API due to a network error.',
+          ? 'Request to Monnify API timed out. Please try again.'
+          : 'Network failure while reaching Monnify API.',
       };
     }
   }

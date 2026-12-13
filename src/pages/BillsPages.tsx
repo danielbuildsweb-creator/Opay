@@ -130,16 +130,16 @@ export const BillsPages: React.FC<BillsPageProps> = ({
     network === 'Glo' ? 0.06 : network === '9mobile' ? 0.05 : 0.035;
 
   const Header = ({title}: {title: string}) => (
-    <header className="px-4 py-3 flex items-center justify-between border-b border-white/5 bg-[#141516] sticky top-0 z-20">
+    <header className="px-4 py-3 flex items-center justify-between border-b border-zinc-100 bg-white sticky top-0 z-20">
       <button
         type="button"
         onClick={onBack}
         aria-label="Back"
-        className="p-2 -ml-2 rounded-full hover:bg-white/10"
+        className="p-2 -ml-2 rounded-full hover:bg-zinc-100 text-[#111827]"
       >
         <ArrowLeft className="w-5 h-5" />
       </button>
-      <h1 className="text-base font-bold text-white">{title}</h1>
+      <h1 className="text-base font-bold text-[#111827]">{title}</h1>
       <div className="w-8" />
     </header>
   );
@@ -149,17 +149,17 @@ export const BillsPages: React.FC<BillsPageProps> = ({
     const amtNum = Number(airtimeAmount || '0');
     const cashback = Number((amtNum * cashbackRate).toFixed(2));
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Airtime" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#153528] border border-[#00D67D]/30 px-3.5 py-2.5 text-xs text-[#00D67D] flex items-center justify-between">
+          <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/30 px-3.5 py-2.5 text-xs text-[#00A86B] flex items-center justify-between">
             <span>{network} Cashback Offer</span>
             <strong className="font-bold">Up to {(cashbackRate * 100).toFixed(1)}%</strong>
           </div>
 
           {/* Network Selector */}
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <p className="text-xs font-semibold text-zinc-400">Select Network</p>
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <p className="text-xs font-semibold text-zinc-500">Select Network</p>
             <div className="grid grid-cols-4 gap-2">
               {(['MTN', 'Airtel', 'Glo', '9mobile'] as const).map((net) => (
                 <button
@@ -168,8 +168,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   onClick={() => setNetwork(net)}
                   className={`rounded-xl p-2.5 flex flex-col items-center gap-1.5 border transition ${
                     network === net
-                      ? 'bg-[#153528] border-[#00D67D]'
-                      : 'bg-[#2B2D30] border-transparent'
+                      ? 'bg-[#E7FBF2] border-[#00B875] text-[#00A86B]'
+                      : 'bg-[#F4F5F7] border-transparent text-[#111827]'
                   }`}
                 >
                   <NetworkBadge network={net} size={32} />
@@ -179,7 +179,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             </div>
 
             <div className="pt-2">
-              <label htmlFor="airtime-phone" className="block text-xs text-zinc-400 mb-1">
+              <label htmlFor="airtime-phone" className="block text-xs text-zinc-500 mb-1">
                 Phone Number
               </label>
               <input
@@ -191,14 +191,14 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   setFormError(null);
                 }}
                 placeholder="07017112627"
-                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none border border-white/5 focus:border-[#00D67D] tabular-nums"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] px-3.5 text-sm font-semibold text-[#111827] outline-none border border-zinc-200 focus:border-[#00B875] tabular-nums"
               />
             </div>
           </div>
 
           {/* Amount Presets */}
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <p className="text-xs font-semibold text-zinc-400">Select Amount</p>
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <p className="text-xs font-semibold text-zinc-500">Select Amount</p>
             <div className="grid grid-cols-3 gap-2.5">
               {[100, 200, 500, 1000, 2000, 5000].map((val) => (
                 <button
@@ -210,12 +210,12 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   }}
                   className={`rounded-xl py-2.5 text-center border transition ${
                     amtNum === val
-                      ? 'bg-[#153528] border-[#00D67D] text-[#00D67D]'
-                      : 'bg-[#2B2D30] border-transparent text-white'
+                      ? 'bg-[#E7FBF2] border-[#00B875] text-[#00A86B]'
+                      : 'bg-[#F4F5F7] border-transparent text-[#111827]'
                   }`}
                 >
                   <div className="text-sm font-extrabold tabular-nums">₦{val}</div>
-                  <div className="text-[10px] text-emerald-400">
+                  <div className="text-[10px] text-[#00A86B] font-semibold">
                     +₦{(val * cashbackRate).toFixed(0)} CB
                   </div>
                 </button>
@@ -223,11 +223,11 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             </div>
 
             <div>
-              <label htmlFor="airtime-custom" className="block text-xs text-zinc-400 mb-1">
+              <label htmlFor="airtime-custom" className="block text-xs text-zinc-500 mb-1">
                 Or Enter Custom Amount (₦50 - ₦50,000)
               </label>
-              <div className="flex items-center gap-2 rounded-xl bg-[#2B2D30] px-3.5 h-11 border border-white/5 focus-within:border-[#00D67D]">
-                <span className="font-bold text-zinc-300">₦</span>
+              <div className="flex items-center gap-2 rounded-xl bg-[#F4F5F7] px-3.5 h-11 border border-zinc-200 focus-within:border-[#00B875]">
+                <span className="font-bold text-zinc-500">₦</span>
                 <input
                   id="airtime-custom"
                   type="number"
@@ -236,13 +236,13 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                     setAirtimeAmount(e.target.value);
                     setFormError(null);
                   }}
-                  className="w-full bg-transparent text-sm font-bold text-white outline-none tabular-nums"
+                  className="w-full bg-transparent text-sm font-bold text-[#111827] outline-none tabular-nums"
                 />
               </div>
             </div>
           </div>
 
-          {formError && <p className="text-xs text-rose-400">{formError}</p>}
+          {formError && <p className="text-xs text-rose-500 font-medium">{formError}</p>}
 
           <button
             type="button"
@@ -272,7 +272,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 }
               );
             }}
-            className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+            className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
           >
             Pay {amtNum >= 50 ? formatNaira(amtNum) : ''}
           </button>
@@ -292,10 +292,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
         : userState.vouchers.find((v) => v.category === 'Data' && !v.used);
 
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Mobile Data" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
             <div className="grid grid-cols-4 gap-2">
               {(['MTN', 'Airtel', 'Glo', '9mobile'] as const).map((net) => (
                 <button
@@ -304,8 +304,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   onClick={() => setNetwork(net)}
                   className={`rounded-xl p-2 flex flex-col items-center gap-1 border transition ${
                     network === net
-                      ? 'bg-[#153528] border-[#00D67D]'
-                      : 'bg-[#2B2D30] border-transparent'
+                      ? 'bg-[#E7FBF2] border-[#00B875] text-[#00A86B]'
+                      : 'bg-[#F4F5F7] border-transparent text-[#111827]'
                   }`}
                 >
                   <NetworkBadge network={net} size={28} />
@@ -320,12 +320,12 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
               placeholder="Phone Number"
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-semibold text-[#111827] outline-none tabular-nums"
             />
           </div>
 
           {activeDataVoucher && (
-            <div className="rounded-xl bg-[#153528] border border-[#00D67D]/30 px-3.5 py-2 text-xs text-[#00D67D] flex items-center gap-2">
+            <div className="rounded-xl bg-[#E7FBF2] border border-[#00B875]/30 px-3.5 py-2 text-xs text-[#00A86B] font-medium flex items-center gap-2">
               <Ticket className="w-4 h-4 shrink-0" />
               <span>
                 ₦{activeDataVoucher.amount} Data Voucher auto-applies on plans &ge; ₦
@@ -334,14 +334,14 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             </div>
           )}
 
-          <div className="rounded-2xl bg-[#222325] p-4">
-            <div className="flex items-center gap-4 border-b border-white/10 pb-2.5 text-xs font-bold">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4">
+            <div className="flex items-center gap-4 border-b border-zinc-100 pb-2.5 text-xs font-bold">
               {(['Hot', 'Daily', 'Weekly', 'Monthly'] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setDataCategory(cat)}
-                  className={dataCategory === cat ? 'text-[#00D67D]' : 'text-zinc-400'}
+                  className={dataCategory === cat ? 'text-[#00A86B]' : 'text-zinc-500'}
                 >
                   {cat}
                 </button>
@@ -383,24 +383,24 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                         }
                       );
                     }}
-                    className="rounded-xl bg-[#2B2D30] hover:bg-[#33363A] p-3 text-left transition flex flex-col justify-between"
+                    className="rounded-xl bg-[#F4F5F7] hover:bg-[#E7FBF2]/70 border border-zinc-100 p-3 text-left transition flex flex-col justify-between"
                   >
                     <div>
-                      <span className="text-base font-extrabold text-white">
+                      <span className="text-base font-extrabold text-[#111827]">
                         {plan.size}
                       </span>
-                      <p className="text-[11px] text-[#00D67D] font-semibold">
+                      <p className="text-[11px] text-[#00A86B] font-semibold">
                         {plan.validity}
                       </p>
-                      <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">
+                      <p className="text-[11px] text-zinc-500 mt-1 line-clamp-2">
                         {plan.description}
                       </p>
                     </div>
-                    <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between">
-                      <span className="text-sm font-extrabold text-white tabular-nums">
+                    <div className="mt-2.5 pt-2 border-t border-zinc-200/70 flex items-center justify-between">
+                      <span className="text-sm font-extrabold text-[#111827] tabular-nums">
                         {formatNaira(plan.price)}
                       </span>
-                      <span className="text-[10px] text-amber-300">
+                      <span className="text-[10px] font-semibold text-amber-600">
                         +₦{plan.cashback} CB
                       </span>
                     </div>
@@ -408,12 +408,12 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 );
               })}
               {plans.length === 0 && (
-                <p className="col-span-2 py-6 text-center text-xs text-zinc-400">
+                <p className="col-span-2 py-6 text-center text-xs text-zinc-500">
                   Switch tab to view available {network} plans.
                 </p>
               )}
             </div>
-            {formError && <p className="mt-2 text-xs text-rose-400">{formError}</p>}
+            {formError && <p className="mt-2 text-xs text-rose-500">{formError}</p>}
           </div>
         </div>
       </div>
@@ -424,21 +424,21 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   if (route === 'electricity') {
     const amtNum = Number(elecAmount || '0');
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Electricity" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <label htmlFor="disco-select" className="block text-xs text-zinc-400">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <label htmlFor="disco-select" className="block text-xs text-zinc-500 font-medium">
               Distribution Company (DisCo)
             </label>
             <select
               id="disco-select"
               value={discoId}
               onChange={(e) => setDiscoId(e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3 text-sm font-semibold text-white outline-none"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 px-3 text-sm font-semibold text-[#111827] outline-none"
             >
               {ELECTRICITY_DISCOS.map((d) => (
-                <option key={d.id} value={d.id} className="bg-[#222325]">
+                <option key={d.id} value={d.id} className="bg-white text-[#111827]">
                   {d.name} — {d.state}
                 </option>
               ))}
@@ -452,8 +452,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   onClick={() => setMeterType(t)}
                   className={`h-10 rounded-xl text-xs font-bold transition ${
                     meterType === t
-                      ? 'bg-[#00D67D] text-[#0B1711]'
-                      : 'bg-[#2B2D30] text-zinc-300'
+                      ? 'bg-[#00B875] text-white'
+                      : 'bg-[#F4F5F7] text-zinc-600'
                   }`}
                 >
                   {t}
@@ -462,7 +462,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             </div>
 
             <div>
-              <label htmlFor="meter-num" className="block text-xs text-zinc-400 mb-1">
+              <label htmlFor="meter-num" className="block text-xs text-zinc-500 mb-1">
                 Meter Number (Demo: 45012345678)
               </label>
               <input
@@ -473,25 +473,25 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 onChange={(e) =>
                   setMeterNumber(e.target.value.replace(/\D/g, '').slice(0, 13))
                 }
-                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-semibold text-[#111827] outline-none tabular-nums"
               />
             </div>
 
             {meterLookup.found ? (
-              <div className="rounded-xl bg-[#153528] p-3 text-xs space-y-0.5">
-                <div className="flex items-center gap-1.5 font-bold text-[#00D67D]">
+              <div className="rounded-xl bg-[#E7FBF2] p-3 text-xs space-y-0.5">
+                <div className="flex items-center gap-1.5 font-bold text-[#00A86B]">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{meterLookup.customerName}</span>
                 </div>
-                <p className="text-zinc-300">{meterLookup.address}</p>
+                <p className="text-zinc-600">{meterLookup.address}</p>
               </div>
             ) : (
-              <p className="text-xs text-rose-400">{meterLookup.error}</p>
+              <p className="text-xs text-rose-500">{meterLookup.error}</p>
             )}
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <label htmlFor="elec-amt" className="block text-xs text-zinc-400">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <label htmlFor="elec-amt" className="block text-xs text-zinc-500 font-medium">
               Amount (Minimum ₦500)
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -500,10 +500,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   key={v}
                   type="button"
                   onClick={() => setElecAmount(String(v))}
-                  className={`h-10 rounded-xl text-xs font-bold tabular-nums ${
+                  className={`h-10 rounded-xl text-xs font-bold tabular-nums border ${
                     amtNum === v
-                      ? 'bg-[#153528] text-[#00D67D] border border-[#00D67D]'
-                      : 'bg-[#2B2D30] text-zinc-200'
+                      ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
+                      : 'bg-[#F4F5F7] border-transparent text-[#111827]'
                   }`}
                 >
                   ₦{v.toLocaleString()}
@@ -515,7 +515,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               type="number"
               value={elecAmount}
               onChange={(e) => setElecAmount(e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-bold text-[#111827] outline-none tabular-nums"
             />
           </div>
 
@@ -541,7 +541,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 }
               )
             }
-            className="w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm"
+            className="w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-bold text-sm hover:brightness-95 transition"
           >
             Pay {amtNum >= 500 ? formatNaira(amtNum) : ''}
           </button>
@@ -553,7 +553,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   // TELEVISION SUBSCRIPTIONS
   if (route === 'tv') {
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="TV Subscription" />
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-3 gap-2.5">
@@ -568,10 +568,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   if (prov.id === 'GOtv') setSmartcard('8012345678');
                   if (prov.id === 'StarTimes') setSmartcard('4123456789');
                 }}
-                className={`rounded-2xl p-3 flex flex-col items-center gap-1.5 border transition ${
+                className={`rounded-2xl p-3 flex flex-col items-center gap-1.5 border transition shadow-[0_1px_4px_rgba(0,0,0,0.04)] ${
                   tvProviderId === prov.id
-                    ? 'bg-[#153528] border-[#00D67D]'
-                    : 'bg-[#222325] border-transparent'
+                    ? 'bg-[#E7FBF2] border-[#00B875]'
+                    : 'bg-white border-transparent'
                 }`}
               >
                 <span
@@ -580,13 +580,13 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 >
                   {prov.name}
                 </span>
-                <span className="text-xs font-bold">{prov.name}</span>
+                <span className="text-xs font-bold text-[#111827]">{prov.name}</span>
               </button>
             ))}
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <label htmlFor="smartcard-input" className="block text-xs text-zinc-400">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <label htmlFor="smartcard-input" className="block text-xs text-zinc-500">
               Smartcard / IUC Number
             </label>
             <input
@@ -597,25 +597,25 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               onChange={(e) =>
                 setSmartcard(e.target.value.replace(/\D/g, '').slice(0, 12))
               }
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-semibold text-[#111827] outline-none tabular-nums"
             />
             {smartcardLookup.found ? (
-              <div className="rounded-xl bg-[#153528] p-3 text-xs space-y-0.5">
-                <div className="flex items-center gap-1.5 font-bold text-[#00D67D]">
+              <div className="rounded-xl bg-[#E7FBF2] p-3 text-xs space-y-0.5">
+                <div className="flex items-center gap-1.5 font-bold text-[#00A86B]">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{smartcardLookup.customerName}</span>
                 </div>
-                <p className="text-zinc-300">
+                <p className="text-zinc-600">
                   Current Bouquet: {smartcardLookup.currentBouquet}
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-rose-400">{smartcardLookup.error}</p>
+              <p className="text-xs text-rose-500">{smartcardLookup.error}</p>
             )}
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-2.5">
-            <p className="text-xs font-semibold text-zinc-400">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-zinc-500">
               Select {selectedTvProvider.name} Bouquet
             </p>
             {selectedTvProvider.packages.map((pkg) => (
@@ -625,15 +625,15 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 onClick={() => setSelectedTvPkgId(pkg.id)}
                 className={`w-full rounded-xl p-3 flex items-center justify-between text-left border transition ${
                   selectedTvPkgId === pkg.id
-                    ? 'bg-[#153528] border-[#00D67D]'
-                    : 'bg-[#2B2D30] border-transparent'
+                    ? 'bg-[#E7FBF2] border-[#00B875]'
+                    : 'bg-[#F4F5F7] border-transparent'
                 }`}
               >
                 <div>
-                  <p className="text-sm font-bold text-white">{pkg.name}</p>
-                  <p className="text-[11px] text-zinc-400">{pkg.channels}</p>
+                  <p className="text-sm font-bold text-[#111827]">{pkg.name}</p>
+                  <p className="text-[11px] text-zinc-500">{pkg.channels}</p>
                 </div>
-                <span className="text-sm font-extrabold text-[#00D67D] tabular-nums">
+                <span className="text-sm font-extrabold text-[#00A86B] tabular-nums">
                   {formatNaira(pkg.price)}
                 </span>
               </button>
@@ -662,7 +662,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 }
               )
             }
-            className="w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm"
+            className="w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-bold text-sm hover:brightness-95 transition"
           >
             Pay {formatNaira(selectedTvPackage.price)}
           </button>
@@ -678,11 +678,11 @@ export const BillsPages: React.FC<BillsPageProps> = ({
       BETTING_PLATFORMS[0];
     const amtNum = Number(betAmount || '0');
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Betting Top-up" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <p className="text-xs font-semibold text-zinc-400">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <p className="text-xs font-semibold text-zinc-500">
               Select Betting Platform
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -693,20 +693,20 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   onClick={() => setBetPlatformId(b.id)}
                   className={`rounded-xl p-3 text-left border transition ${
                     betPlatformId === b.id
-                      ? 'bg-[#153528] border-[#00D67D]'
-                      : 'bg-[#2B2D30] border-transparent'
+                      ? 'bg-[#E7FBF2] border-[#00B875]'
+                      : 'bg-[#F4F5F7] border-transparent'
                   }`}
                 >
-                  <p className="text-sm font-bold text-white">{b.name}</p>
-                  <p className="text-[11px] text-[#00D67D]">{b.bonus}</p>
+                  <p className="text-sm font-bold text-[#111827]">{b.name}</p>
+                  <p className="text-[11px] text-[#00A86B] font-medium">{b.bonus}</p>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
             <div>
-              <label htmlFor="bet-uid" className="block text-xs text-zinc-400 mb-1">
+              <label htmlFor="bet-uid" className="block text-xs text-zinc-500 mb-1">
                 {plat.name} User ID
               </label>
               <input
@@ -714,12 +714,12 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 type="text"
                 value={betUserId}
                 onChange={(e) => setBetUserId(e.target.value)}
-                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-semibold text-[#111827] outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="bet-amt" className="block text-xs text-zinc-400 mb-1">
+              <label htmlFor="bet-amt" className="block text-xs text-zinc-500 mb-1">
                 Amount (₦100 minimum)
               </label>
               <input
@@ -727,7 +727,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 type="number"
                 value={betAmount}
                 onChange={(e) => setBetAmount(e.target.value)}
-                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-bold text-[#111827] outline-none tabular-nums"
               />
             </div>
           </div>
@@ -753,7 +753,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 }
               )
             }
-            className="w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm"
+            className="w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-bold text-sm hover:brightness-95 transition"
           >
             Fund {plat.name} ({formatNaira(amtNum)})
           </button>
@@ -766,15 +766,15 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   if (route === 'qr-pay') {
     const amtNum = Number(qrAmount || '0');
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="QR Pay" />
         <div className="p-4 space-y-4">
-          <div className="grid grid-cols-2 rounded-xl bg-[#222325] p-1">
+          <div className="grid grid-cols-2 rounded-xl bg-white p-1 shadow-[0_1px_4px_rgba(0,0,0,0.04)]">
             <button
               type="button"
               onClick={() => setQrTab('scan')}
-              className={`h-9 rounded-lg text-xs font-bold ${
-                qrTab === 'scan' ? 'bg-[#00D67D] text-[#0B1711]' : 'text-zinc-300'
+              className={`h-9 rounded-lg text-xs font-bold transition ${
+                qrTab === 'scan' ? 'bg-[#00B875] text-white' : 'text-zinc-500'
               }`}
             >
               Pay Merchant QR
@@ -782,8 +782,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             <button
               type="button"
               onClick={() => setQrTab('myqr')}
-              className={`h-9 rounded-lg text-xs font-bold ${
-                qrTab === 'myqr' ? 'bg-[#00D67D] text-[#0B1711]' : 'text-zinc-300'
+              className={`h-9 rounded-lg text-xs font-bold transition ${
+                qrTab === 'myqr' ? 'bg-[#00B875] text-white' : 'text-zinc-500'
               }`}
             >
               My Receive QR
@@ -791,33 +791,33 @@ export const BillsPages: React.FC<BillsPageProps> = ({
           </div>
 
           {qrTab === 'scan' ? (
-            <div className="rounded-2xl bg-[#222325] p-4 space-y-4">
-              <div className="aspect-square max-w-[200px] mx-auto rounded-2xl border-2 border-dashed border-[#00D67D] bg-[#161918] flex flex-col items-center justify-center text-center p-4">
-                <QrCode className="w-16 h-16 text-[#00D67D]" />
-                <p className="mt-2 text-xs text-zinc-300">
+            <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-4">
+              <div className="aspect-square max-w-[200px] mx-auto rounded-2xl border-2 border-dashed border-[#00B875] bg-[#E7FBF2]/60 flex flex-col items-center justify-center text-center p-4">
+                <QrCode className="w-16 h-16 text-[#00A86B]" />
+                <p className="mt-2 text-xs text-zinc-600 font-medium">
                   Simulated QR Scanner Ready
                 </p>
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 mb-1">
                   Merchant QR Code
                 </label>
                 <input
                   type="text"
                   value={qrMerchantCode}
                   onChange={(e) => setQrMerchantCode(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-[#2B2D30] px-3 text-xs text-white outline-none"
+                  className="w-full h-10 rounded-xl bg-[#F4F5F7] border border-zinc-200 px-3 text-xs text-[#111827] outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">
+                <label className="block text-xs text-zinc-500 mb-1">
                   Payment Amount (₦)
                 </label>
                 <input
                   type="number"
                   value={qrAmount}
                   onChange={(e) => setQrAmount(e.target.value)}
-                  className="w-full h-11 rounded-xl bg-[#2B2D30] px-3 text-sm font-bold text-white outline-none tabular-nums"
+                  className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 px-3 text-sm font-bold text-[#111827] outline-none tabular-nums"
                 />
               </div>
               <button
@@ -840,18 +840,18 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                     }
                   )
                 }
-                className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+                className="w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-bold text-sm hover:brightness-95 transition"
               >
                 Pay {formatNaira(amtNum)}
               </button>
             </div>
           ) : (
-            <div className="rounded-2xl bg-white text-[#111827] p-6 text-center space-y-3">
+            <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] border border-zinc-100 text-[#111827] p-6 text-center space-y-3">
               <p className="text-sm font-extrabold">{userState.profile.fullName}</p>
               <p className="text-xs text-zinc-500 tabular-nums">
                 OPay Account: {userState.profile.accountNumber}
               </p>
-              <div className="w-44 h-44 mx-auto rounded-2xl border-4 border-[#00B86B] flex items-center justify-center bg-emerald-50">
+              <div className="w-44 h-44 mx-auto rounded-2xl border-4 border-[#00B875] flex items-center justify-center bg-[#E7FBF2]">
                 <QrCode className="w-32 h-32 text-[#1B1464]" />
               </div>
               <p className="text-[11px] text-zinc-500">
@@ -868,13 +868,13 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   if (route === 'add-money') {
     const amtNum = Number(addAmount || '0');
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Add Money (Simulated)" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-2">
-            <p className="text-xs text-zinc-400">Your OPay Account Number</p>
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-2">
+            <p className="text-xs text-zinc-500">Your OPay Account Number</p>
             <div className="flex items-center justify-between">
-              <span className="text-xl font-extrabold tracking-wide tabular-nums">
+              <span className="text-xl font-extrabold tracking-wide text-[#111827] tabular-nums">
                 {userState.profile.accountNumber}
               </span>
               <button
@@ -883,22 +883,21 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   navigator.clipboard?.writeText(userState.profile.accountNumber);
                   setAddFeedback('Account number copied.');
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-[#153528] text-[#00D67D] px-3 py-1 text-xs font-bold"
+                className="inline-flex items-center gap-1 rounded-full bg-[#E7FBF2] text-[#00A86B] px-3 py-1 text-xs font-bold"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copy</span>
               </button>
             </div>
-            <p className="text-xs text-zinc-400">{userState.profile.fullName}</p>
+            <p className="text-xs text-zinc-500">{userState.profile.fullName}</p>
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-            <h2 className="text-sm font-bold">
-              Instant Educational Top-Up Faucet
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+            <h2 className="text-sm font-bold text-[#111827]">
+              Instant Wallet Top-Up
             </h2>
-            <p className="text-xs text-zinc-400">
-              Credit your simulated OWealth wallet to practice transfers and bill
-              payments.
+            <p className="text-xs text-zinc-500">
+              Credit your OWealth wallet for transfers and bill payments.
             </p>
             <div className="grid grid-cols-3 gap-2">
               {[2000, 5000, 20000].map((val) => (
@@ -906,10 +905,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   key={val}
                   type="button"
                   onClick={() => setAddAmount(String(val))}
-                  className={`h-10 rounded-xl text-xs font-bold tabular-nums ${
+                  className={`h-10 rounded-xl text-xs font-bold tabular-nums border ${
                     amtNum === val
-                      ? 'bg-[#153528] text-[#00D67D] border border-[#00D67D]'
-                      : 'bg-[#2B2D30] text-white'
+                      ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
+                      : 'bg-[#F4F5F7] border-transparent text-[#111827]'
                   }`}
                 >
                   +₦{val.toLocaleString()}
@@ -920,7 +919,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               type="number"
               value={addAmount}
               onChange={(e) => setAddAmount(e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-bold text-[#111827] outline-none tabular-nums"
             />
             <button
               type="button"
@@ -928,19 +927,19 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               onClick={() => {
                 onSimulatedCredit(
                   amtNum,
-                  'Simulated Wallet Top-up',
-                  'OPay Educational Faucet'
+                  'Wallet Top-up',
+                  'OPay Top-Up'
                 );
                 setAddFeedback(
-                  `Credited ${formatNaira(amtNum)} to your simulated balance!`
+                  `Credited ${formatNaira(amtNum)} to your wallet balance!`
                 );
               }}
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-bold text-sm hover:brightness-95 transition"
             >
               Add {amtNum > 0 ? formatNaira(amtNum) : ''} Now
             </button>
             {addFeedback && (
-              <p className="text-xs text-[#00D67D] font-semibold text-center">
+              <p className="text-xs text-[#00A86B] font-semibold text-center">
                 {addFeedback}
               </p>
             )}
@@ -963,31 +962,28 @@ export const BillsPages: React.FC<BillsPageProps> = ({
     const amtNum = Number(savAmount || '0');
 
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title={labels[savingsBucket]} />
         <div className="p-4 space-y-4">
-          <div
-            className="rounded-2xl p-5 text-[#0A1F14]"
-            style={{background: 'linear-gradient(135deg, #21DF93, #15C97E)'}}
-          >
-            <p className="text-xs font-semibold">Bucket Balance</p>
+          <div className="rounded-2xl p-5 text-white bg-[#00B875]">
+            <p className="text-xs font-semibold text-white/90">Bucket Balance</p>
             <p className="text-3xl font-extrabold tabular-nums mt-1">
               {formatNaira(bucketBal)}
             </p>
-            <p className="text-xs font-medium mt-2">
+            <p className="text-xs font-medium mt-2 text-white/90">
               Available Wallet/OWealth: {formatNaira(available)}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setSavDir('deposit')}
-                className={`h-10 rounded-xl text-xs font-bold ${
+                className={`h-10 rounded-xl text-xs font-bold transition ${
                   savDir === 'deposit'
-                    ? 'bg-[#00D67D] text-[#0B1711]'
-                    : 'bg-[#2B2D30] text-zinc-300'
+                    ? 'bg-[#00B875] text-white'
+                    : 'bg-[#F4F5F7] text-zinc-600'
                 }`}
               >
                 Save / Deposit
@@ -995,10 +991,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               <button
                 type="button"
                 onClick={() => setSavDir('withdraw')}
-                className={`h-10 rounded-xl text-xs font-bold ${
+                className={`h-10 rounded-xl text-xs font-bold transition ${
                   savDir === 'withdraw'
-                    ? 'bg-[#00D67D] text-[#0B1711]'
-                    : 'bg-[#2B2D30] text-zinc-300'
+                    ? 'bg-[#00B875] text-white'
+                    : 'bg-[#F4F5F7] text-zinc-600'
                 }`}
               >
                 Withdraw to OWealth
@@ -1012,7 +1008,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 setSavAmount(e.target.value);
                 setSavMsg(null);
               }}
-              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-bold text-[#111827] outline-none tabular-nums"
             />
 
             <button
@@ -1030,7 +1026,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   setSavMsg({ok: false, text: res.error ?? 'Action failed.'});
                 }
               }}
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
             >
               {savDir === 'deposit' ? 'Save Now' : 'Withdraw Now'}
             </button>
@@ -1038,7 +1034,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             {savMsg && (
               <p
                 className={`text-xs text-center font-semibold ${
-                  savMsg.ok ? 'text-[#00D67D]' : 'text-rose-400'
+                  savMsg.ok ? 'text-[#00A86B]' : 'text-rose-500'
                 }`}
               >
                 {savMsg.text}
@@ -1056,24 +1052,24 @@ export const BillsPages: React.FC<BillsPageProps> = ({
     const interest = Math.round(loanAmount * monthlyRate * (loanDays / 30));
     const totalRepay = loanAmount + interest;
     return (
-      <div className="min-h-full bg-[#141516] text-white pb-8">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Loan Center (Educational)" />
         <div className="p-4 space-y-4">
-          <div className="rounded-2xl bg-[#153528] border border-[#00D67D]/30 p-4">
-            <p className="text-xs text-[#00D67D] font-bold">
+          <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/30 p-4">
+            <p className="text-xs text-[#00A86B] font-bold">
               Educational Credit Calculator
             </p>
-            <p className="mt-1 text-xs text-zinc-200 leading-relaxed">
+            <p className="mt-1 text-xs text-zinc-700 leading-relaxed">
               Explore transparent loan interest and repayment terms. No actual
               credit underwriting or borrowing occurs.
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#222325] p-4 space-y-4">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-4">
             <div>
               <div className="flex justify-between text-xs mb-2">
-                <span className="text-zinc-400">Simulated Loan Amount</span>
-                <span className="font-extrabold text-[#00D67D] tabular-nums">
+                <span className="text-zinc-500">Simulated Loan Amount</span>
+                <span className="font-extrabold text-[#00A86B] tabular-nums">
                   {formatNaira(loanAmount)}
                 </span>
               </div>
@@ -1084,7 +1080,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                 step={5000}
                 value={loanAmount}
                 onChange={(e) => setLoanAmount(Number(e.target.value))}
-                className="w-full accent-[#00D67D]"
+                className="w-full accent-[#00B875]"
               />
             </div>
 
@@ -1094,10 +1090,10 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   key={d}
                   type="button"
                   onClick={() => setLoanDays(d)}
-                  className={`h-10 rounded-xl text-xs font-bold ${
+                  className={`h-10 rounded-xl text-xs font-bold transition ${
                     loanDays === d
-                      ? 'bg-[#00D67D] text-[#0B1711]'
-                      : 'bg-[#2B2D30] text-zinc-300'
+                      ? 'bg-[#00B875] text-white'
+                      : 'bg-[#F4F5F7] text-zinc-600'
                   }`}
                 >
                   {d} Days
@@ -1105,18 +1101,18 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               ))}
             </div>
 
-            <div className="rounded-xl bg-[#2B2D30] p-3.5 space-y-2 text-xs">
+            <div className="rounded-xl bg-[#F4F5F7] p-3.5 space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-zinc-400">Principal</span>
-                <span className="font-bold tabular-nums">{formatNaira(loanAmount)}</span>
+                <span className="text-zinc-500">Principal</span>
+                <span className="font-bold text-[#111827] tabular-nums">{formatNaira(loanAmount)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-400">Simulated Interest (4.5%/mo)</span>
-                <span className="font-bold tabular-nums">{formatNaira(interest)}</span>
+                <span className="text-zinc-500">Simulated Interest (4.5%/mo)</span>
+                <span className="font-bold text-[#111827] tabular-nums">{formatNaira(interest)}</span>
               </div>
-              <div className="flex justify-between pt-2 border-t border-white/10">
-                <span className="font-bold text-white">Total Repayment</span>
-                <span className="font-extrabold text-[#00D67D] tabular-nums">
+              <div className="flex justify-between pt-2 border-t border-zinc-200">
+                <span className="font-bold text-[#111827]">Total Repayment</span>
+                <span className="font-extrabold text-[#00A86B] tabular-nums">
                   {formatNaira(totalRepay)}
                 </span>
               </div>
@@ -1131,12 +1127,12 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   )} for ${loanDays} days.`
                 )
               }
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
             >
               Simulate Eligibility Check
             </button>
             {loanToast && (
-              <p className="text-xs text-[#00D67D] text-center">{loanToast}</p>
+              <p className="text-xs text-[#00A86B] font-medium text-center">{loanToast}</p>
             )}
           </div>
         </div>
@@ -1146,33 +1142,33 @@ export const BillsPages: React.FC<BillsPageProps> = ({
 
   // ALL SERVICES DIRECTORY
   return (
-    <div className="min-h-full bg-[#141516] text-white pb-8">
+    <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
       <Header title="All Services" />
       <div className="p-4 grid grid-cols-3 gap-3">
         {[
-          {label: 'To OPay', icon: <Smartphone className="w-5 h-5 text-[#00D67D]" />, route: 'transfer-opay' as SubRoute},
-          {label: 'To Bank', icon: <Landmark className="w-5 h-5 text-[#00D67D]" />, route: 'transfer-bank' as SubRoute},
-          {label: 'Add Money', icon: <CreditCard className="w-5 h-5 text-[#00D67D]" />, route: 'add-money' as SubRoute},
-          {label: 'Airtime', icon: <Smartphone className="w-5 h-5 text-white" />, route: 'airtime' as SubRoute},
-          {label: 'Mobile Data', icon: <Wifi className="w-5 h-5 text-white" />, route: 'data' as SubRoute},
-          {label: 'Electricity', icon: <Zap className="w-5 h-5 text-amber-400" />, route: 'electricity' as SubRoute},
-          {label: 'TV Sub', icon: <Tv className="w-5 h-5 text-sky-400" />, route: 'tv' as SubRoute},
-          {label: 'Betting', icon: <Flame className="w-5 h-5 text-rose-400" />, route: 'betting' as SubRoute},
-          {label: 'QR Pay', icon: <QrCode className="w-5 h-5 text-[#00D67D]" />, route: 'qr-pay' as SubRoute},
-          {label: 'Loan Center', icon: <PiggyBank className="w-5 h-5 text-emerald-300" />, route: 'loans' as SubRoute},
-          {label: 'Security', icon: <ShieldCheck className="w-5 h-5 text-[#00D67D]" />, route: 'security-center' as SubRoute},
-          {label: 'History', icon: <CheckCircle2 className="w-5 h-5 text-zinc-200" />, route: 'transactions' as SubRoute},
+          {label: 'To OPay', icon: <Smartphone className="w-5 h-5 text-[#00A86B]" />, route: 'transfer-opay' as SubRoute},
+          {label: 'To Bank', icon: <Landmark className="w-5 h-5 text-[#00A86B]" />, route: 'transfer-bank' as SubRoute},
+          {label: 'Add Money', icon: <CreditCard className="w-5 h-5 text-[#00A86B]" />, route: 'add-money' as SubRoute},
+          {label: 'Airtime', icon: <Smartphone className="w-5 h-5 text-[#00A86B]" />, route: 'airtime' as SubRoute},
+          {label: 'Mobile Data', icon: <Wifi className="w-5 h-5 text-[#00A86B]" />, route: 'data' as SubRoute},
+          {label: 'Electricity', icon: <Zap className="w-5 h-5 text-amber-500" />, route: 'electricity' as SubRoute},
+          {label: 'TV Sub', icon: <Tv className="w-5 h-5 text-sky-500" />, route: 'tv' as SubRoute},
+          {label: 'Betting', icon: <Flame className="w-5 h-5 text-rose-500" />, route: 'betting' as SubRoute},
+          {label: 'QR Pay', icon: <QrCode className="w-5 h-5 text-[#00A86B]" />, route: 'qr-pay' as SubRoute},
+          {label: 'Loan Center', icon: <PiggyBank className="w-5 h-5 text-[#00A86B]" />, route: 'loans' as SubRoute},
+          {label: 'Security', icon: <ShieldCheck className="w-5 h-5 text-[#00A86B]" />, route: 'security-center' as SubRoute},
+          {label: 'History', icon: <CheckCircle2 className="w-5 h-5 text-zinc-700" />, route: 'transactions' as SubRoute},
         ].map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={() => onNavigateSub(item.route)}
-            className="rounded-2xl bg-[#222325] hover:bg-[#2A2C2F] p-4 flex flex-col items-center gap-2 transition"
+            className="rounded-2xl bg-white hover:bg-[#E7FBF2]/40 shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 flex flex-col items-center gap-2 transition"
           >
-            <span className="w-11 h-11 rounded-full bg-[#2E3033] flex items-center justify-center">
+            <span className="w-11 h-11 rounded-full bg-[#E7FBF2] flex items-center justify-center">
               {item.icon}
             </span>
-            <span className="text-xs font-semibold text-zinc-200">
+            <span className="text-xs font-semibold text-[#111827]">
               {item.label}
             </span>
           </button>
@@ -1183,22 +1179,22 @@ export const BillsPages: React.FC<BillsPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigateSub('monnify-enquiry')}
-          className="w-full rounded-2xl bg-[#222325] hover:bg-[#2A2C2F] border border-[#00D67D]/30 p-4 flex items-center justify-between text-left transition"
+          className="w-full rounded-2xl bg-white hover:bg-[#E7FBF2]/40 shadow-[0_1px_4px_rgba(0,0,0,0.04)] border border-[#00B875]/30 p-4 flex items-center justify-between text-left transition"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-full bg-[#153528] text-[#00D67D] flex items-center justify-center shrink-0">
+            <span className="w-11 h-11 rounded-full bg-[#E7FBF2] text-[#00A86B] flex items-center justify-center shrink-0">
               <Landmark className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-white truncate">
+              <p className="text-sm font-bold text-[#111827] truncate">
                 Account Name Enquiry
               </p>
-              <p className="text-xs text-zinc-400 truncate">
+              <p className="text-xs text-zinc-500 truncate">
                 Monnify Sandbox bank verification
               </p>
             </div>
           </div>
-          <span className="text-[11px] font-bold text-[#00D67D] shrink-0 ml-2">
+          <span className="text-[11px] font-bold text-[#00A86B] shrink-0 ml-2">
             Open
           </span>
         </button>

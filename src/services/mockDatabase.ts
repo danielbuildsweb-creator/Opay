@@ -8,18 +8,18 @@ import {
 } from '../types/opay';
 
 export const NIGERIAN_BANKS: BankDirectoryItem[] = [
-  {code: '50515', name: 'MONIE POINT', shortName: 'Moniepoint', color: '#0357F2', initials: 'M', successRate: 99.4},
-  {code: '044', name: 'Access Bank', shortName: 'Access', color: '#E86100', initials: 'A', successRate: 98.2},
-  {code: '058', name: 'GTBank', shortName: 'GTBank', color: '#DD4F05', initials: 'GT', successRate: 99.1},
-  {code: '057', name: 'Zenith Bank', shortName: 'Zenith', color: '#E30613', initials: 'Z', successRate: 97.6},
-  {code: '011', name: 'First Bank', shortName: 'FirstBank', color: '#002E5D', initials: 'FB', successRate: 96.4},
-  {code: '033', name: 'UBA', shortName: 'UBA', color: '#D61E27', initials: 'UBA', successRate: 98.5},
-  {code: '999991', name: 'PalmPay', shortName: 'PalmPay', color: '#6E2DFA', initials: 'P', successRate: 99.6},
-  {code: '50211', name: 'Kuda Bank', shortName: 'Kuda', color: '#40196D', initials: 'K', successRate: 99.3},
-  {code: '035', name: 'Wema Bank', shortName: 'Wema', color: '#8A1568', initials: 'W', successRate: 97.8},
-  {code: '070', name: 'Fidelity Bank', shortName: 'Fidelity', color: '#006837', initials: 'FD', successRate: 98.0},
-  {code: '214', name: 'FCMB', shortName: 'FCMB', color: '#5A2D82', initials: 'FC', successRate: 97.1},
-  {code: '232', name: 'Sterling Bank', shortName: 'Sterling', color: '#C8102E', initials: 'S', successRate: 96.9},
+  {code: '50515', name: 'MONIE POINT', shortName: 'Moniepoint', color: '#0357F2', initials: 'M', successRate: 99.4, logo: 'https://nigerianbanks.xyz/logo/moniepoint-mfb-ng.png'},
+  {code: '044', name: 'Access Bank', shortName: 'Access', color: '#E86100', initials: 'A', successRate: 98.2, logo: 'https://nigerianbanks.xyz/logo/access-bank.png'},
+  {code: '058', name: 'GTBank', shortName: 'GTBank', color: '#DD4F05', initials: 'GT', successRate: 99.1, logo: 'https://nigerianbanks.xyz/logo/guaranty-trust-bank.png'},
+  {code: '057', name: 'Zenith Bank', shortName: 'Zenith', color: '#E30613', initials: 'Z', successRate: 97.6, logo: 'https://nigerianbanks.xyz/logo/zenith-bank.png'},
+  {code: '011', name: 'First Bank', shortName: 'FirstBank', color: '#002E5D', initials: 'FB', successRate: 96.4, logo: 'https://nigerianbanks.xyz/logo/first-bank-of-nigeria.png'},
+  {code: '033', name: 'UBA', shortName: 'UBA', color: '#D61E27', initials: 'UBA', successRate: 98.5, logo: 'https://nigerianbanks.xyz/logo/united-bank-for-africa.png'},
+  {code: '999991', name: 'PalmPay', shortName: 'PalmPay', color: '#6E2DFA', initials: 'P', successRate: 99.6, logo: 'https://nigerianbanks.xyz/logo/palmpay.png'},
+  {code: '50211', name: 'Kuda Bank', shortName: 'Kuda', color: '#40196D', initials: 'K', successRate: 99.3, logo: 'https://nigerianbanks.xyz/logo/kuda-bank.png'},
+  {code: '035', name: 'Wema Bank', shortName: 'Wema', color: '#8A1568', initials: 'W', successRate: 97.8, logo: 'https://nigerianbanks.xyz/logo/wema-bank.png'},
+  {code: '070', name: 'Fidelity Bank', shortName: 'Fidelity', color: '#006837', initials: 'FD', successRate: 98.0, logo: 'https://nigerianbanks.xyz/logo/fidelity-bank.png'},
+  {code: '214', name: 'FCMB', shortName: 'FCMB', color: '#5A2D82', initials: 'FC', successRate: 97.1, logo: 'https://nigerianbanks.xyz/logo/first-city-monument-bank.png'},
+  {code: '232', name: 'Sterling Bank', shortName: 'Sterling', color: '#C8102E', initials: 'S', successRate: 96.9, logo: 'https://nigerianbanks.xyz/logo/sterling-bank.png'},
 ];
 
 export interface DemoDirectoryAccount {
@@ -39,7 +39,7 @@ export const DEMO_ACCOUNT_DIRECTORY: DemoDirectoryAccount[] = [
   {accountNumber: '8023456789', bankName: 'OPay', accountName: 'CHINONSO BRIGHT OKAFOR', isOPay: true},
   {accountNumber: '7049824929', bankName: 'OPay', accountName: 'DESTINY NANA ADIBE', isOPay: true},
 
-  // External bank demonstration accounts
+  // External bank test accounts
   {accountNumber: '7017112627', bankName: 'MONIE POINT', accountName: 'DANIEL EBERECHUKWU UZOCHUKWU'},
   {accountNumber: '5339750342', bankName: 'MONIE POINT', accountName: 'POS Transfer-ABUBAKAR SULEMAN'},
   {accountNumber: '5153759578', bankName: 'MONIE POINT', accountName: 'ECJN FOODS Services - SoEasy'},
@@ -468,14 +468,14 @@ export function createDefaultUserState(overrides?: {
           category: 'AddMoney',
           status: 'Successful',
           createdAt: new Date().toISOString(),
-          senderName: 'OPay Educational Simulator',
-          senderAccount: 'DEMO-FAUCET',
+          senderName: 'OPay System',
+          senderAccount: 'SYSTEM-FAUCET',
           senderBank: 'OPay',
           recipientName: fullName,
           recipientAccount: phone,
           recipientBank: 'OPay',
           paymentMethod: 'OWealth',
-          remark: 'Initial simulated educational balance',
+          remark: 'Initial account balance',
         },
       ];
 
@@ -486,7 +486,7 @@ export function createDefaultUserState(overrides?: {
       title: 'Incoming Transfer Received',
       body: isDefaultDemo
         ? 'You received ₦8,000.00 from CHARITY CHINENYE OKORO into your OPay account.'
-        : 'Welcome! Your simulated wallet was credited with ₦10,000.00 for educational practice.',
+        : 'Welcome! Your wallet was credited with ₦10,000.00 for practice.',
       createdAt: '2026-12-07T19:41:56',
       read: false,
       transactionId: isDefaultDemo ? 'tx-2' : 'tx-welcome',
@@ -504,15 +504,15 @@ export function createDefaultUserState(overrides?: {
       id: 'notif-3',
       category: 'Promotional',
       title: 'Receive & Win ₦200 Bonus',
-      body: 'Complete 2 valid payments in the simulator to unlock a ₦20 voucher.',
+      body: 'Complete 2 valid payments to unlock a ₦20 voucher.',
       createdAt: '2026-12-07T10:00:00',
       read: false,
     },
     {
       id: 'notif-4',
       category: 'Account',
-      title: 'Educational Simulation Notice',
-      body: 'All balances, transfers, and bills in this app are locally simulated via IndexedDB.',
+      title: 'Security Notice',
+      body: 'All balances, transfers, and bills in this app are stored securely locally.',
       createdAt: '2026-12-07T07:15:00',
       read: true,
     },
@@ -589,6 +589,7 @@ export function createDefaultUserState(overrides?: {
       pushPromoAlerts: true,
       smsAlerts: false,
       privacyMaskDetails: false,
+      darkMode: false,
     },
   };
 }

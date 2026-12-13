@@ -52,7 +52,7 @@ export function createRegisteredUser(input: {
     phone: digits,
     fullName: cleanName,
     nickname,
-    email: input.email?.trim() || `${nickname.toLowerCase()}@opay-sim.local`,
+    email: input.email?.trim() || `${nickname.toLowerCase()}@opay.local`,
     password6: input.password6,
     pin4: input.pin4,
   });
@@ -66,7 +66,7 @@ export function verifyLoginPassword(
     return {ok: false, error: 'Enter your 6-digit login password.'};
   }
   if (user.profile.password6 !== passwordAttempt) {
-    return {ok: false, error: 'Incorrect 6-digit password. Try 123456 for the demo account.'};
+    return {ok: false, error: 'Incorrect 6-digit password. Try 123456 for test login.'};
   }
   return {ok: true};
 }

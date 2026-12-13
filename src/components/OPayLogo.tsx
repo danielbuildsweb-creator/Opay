@@ -1,11 +1,14 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
+import {buildBankLogoProxyUrl, resolveKnownBankLogo} from '../utils/bankLogos';
 
 export const OPayMark: React.FC<{size?: number; inverted?: boolean}> = ({
   size = 28,
   inverted = false,
 }) => {
-  const ringColor = inverted ? '#00B86B' : '#00D67D';
-  const notchColor = inverted ? '#1B1464' : '#1B1464';
+  const ringColor = '#00B875';
+  const notchClass = inverted
+    ? 'text-[#1B1464]'
+    : 'text-[#1B1464] dark:text-[#E0E7FF]';
   return (
     <svg
       width={size}
@@ -22,14 +25,23 @@ export const OPayMark: React.FC<{size?: number; inverted?: boolean}> = ({
         stroke={ringColor}
         strokeWidth="6.5"
       />
-      <rect x="3" y="17.2" width="9.5" height="5.6" rx="1.5" fill={notchColor} />
+      <rect
+        x="3"
+        y="17.2"
+        width="9.5"
+        height="5.6"
+        rx="1.5"
+        fill="currentColor"
+        className={notchClass}
+      />
     </svg>
   );
 };
 
-export const OPayWordmark: React.FC<{size?: 'sm' | 'md' | 'lg'}> = ({
-  size = 'md',
-}) => {
+export const OPayWordmark: React.FC<{
+  size?: 'sm' | 'md' | 'lg';
+  lightText?: boolean;
+}> = ({size = 'md', lightText = false}) => {
   const iconSize = size === 'lg' ? 34 : size === 'sm' ? 22 : 28;
   const textClass =
     size === 'lg'
@@ -40,7 +52,9 @@ export const OPayWordmark: React.FC<{size?: 'sm' | 'md' | 'lg'}> = ({
   return (
     <div className="inline-flex items-center gap-0.5 select-none">
       <OPayMark size={iconSize} />
-      <span className={`${textClass} text-white`}>Pay</span>
+      <span className={`${textClass} ${lightText ? 'text-white' : 'text-[#1B1464]'}`}>
+        Pay
+      </span>
     </div>
   );
 };
@@ -51,36 +65,82 @@ export const CbnNdicFooter: React.FC<{darkOnGreen?: boolean}> = ({
   return (
     <div
       className={`inline-flex items-center justify-center gap-1.5 text-[11px] font-medium ${
-        darkOnGreen ? 'text-[#1B1464]' : 'text-zinc-300'
+        darkOnGreen ? 'text-[#1B1464]' : 'text-zinc-500'
       }`}
     >
       <span
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600/20 text-[9px] font-bold"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#00B875]/15 text-[9px] font-bold text-[#00B875]"
         aria-hidden="true"
       >
         🏛
       </span>
       <span>
-        Licensed by the <strong className="font-bold">CBN</strong> and insured by
+        Licensed by the <strong className="font-bold text-[#1B1464]">CBN</strong> and insured by
         the
       </span>
-      <span className="font-extrabold tracking-tight">| NDIC</span>
+      <span className="font-extrabold tracking-tight text-[#1B1464]">| NDIC</span>
     </div>
   );
 };
 
 export const BankAvatarBadge: React.FC<{
   bankName: string;
+  bankCode?: string;
+  logo?: string | null;
   color?: string;
   initials?: string;
+  singleLetterFallback?: boolean;
   size?: number;
-}> = ({bankName, color, initials, size = 36}) => {
-  const isOPay = bankName.toLowerCase() === 'opay';
-  if (isOPay) {
+}> = ({
+  bankName,
+  bankCode,
+  logo,
+  color,
+  initials,
+  singleLetterFallback = false,
+  size = 36,
+}) => {
+  const [logoStage, setLogoStage] = useState<'primary' | 'proxy' | 'failed'>('primary');
+  const explicitLogo =
+    typeof logo === 'string' && logo.trim().length > 0 ? logo.trim() : null;
+  const cleanLogo = explicitLogo ?? resolveKnownBankLogo(bankName, bankCode);
+
+  useEffect(() => {
+    setLogoStage('primary');
+  }, [cleanLogo]);
+
+  if (cleanLogo && logoStage !== 'failed') {
+    const proxySrc = buildBankLogoProxyUrl(cleanLogo);
+    const activeSrc =
+      logoStage === 'proxy' && proxySrc ? proxySrc : cleanLogo;
     return (
       <div
         style={{width: size, height: size}}
-        className="rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm"
+        className="keep-light rounded-full bg-white border border-zinc-200/80 flex items-center justify-center shrink-0 overflow-hidden shadow-xs p-0.5"
+      >
+        <img
+          src={activeSrc}
+          alt={bankName}
+          onError={() => {
+            if (logoStage === 'primary' && proxySrc) {
+              setLogoStage('proxy');
+            } else {
+              setLogoStage('failed');
+            }
+          }}
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-contain rounded-full"
+        />
+      </div>
+    );
+  }
+
+  const isOPay = bankName.toLowerCase() === 'opay';
+  if (!singleLetterFallback && isOPay) {
+    return (
+      <div
+        style={{width: size, height: size}}
+        className="keep-light rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm"
       >
         <OPayMark size={Math.round(size * 0.68)} inverted />
       </div>
@@ -99,25 +159,33 @@ export const BankAvatarBadge: React.FC<{
             : bankName.toLowerCase().includes('zenith')
               ? '#E30613'
               : '#006837');
-  const label =
-    initials ??
-    bankName
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase();
+  const firstLetter = (bankName.trim().charAt(0) || 'B').toUpperCase();
+  const label = singleLetterFallback
+    ? firstLetter
+    : (
+        initials ??
+        bankName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join('')
+          .toUpperCase()
+      ).slice(0, 3) || firstLetter;
 
   return (
     <div
       style={{width: size, height: size}}
-      className="rounded-full bg-white flex items-center justify-center shrink-0 p-1 shadow-sm"
+      aria-label={`${bankName} logo fallback`}
+      className="keep-light rounded-full bg-white border border-zinc-100 flex items-center justify-center shrink-0 p-0.5 shadow-xs"
     >
       <div
         style={{backgroundColor: bg}}
-        className="w-full h-full rounded-full flex items-center justify-center text-white font-extrabold text-[11px] leading-none"
+        className={`w-full h-full rounded-full flex items-center justify-center text-white font-extrabold leading-none ${
+          size <= 24 ? 'text-[10px]' : 'text-xs'
+        }`}
       >
-        {label.slice(0, 3)}
+        {label}
       </div>
     </div>
   );

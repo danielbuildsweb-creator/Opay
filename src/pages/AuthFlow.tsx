@@ -150,7 +150,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   const handleCompleteRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!regOtpSent || regOtpInput.trim() !== regOtpSent) {
-      setRegError('Enter the 6-digit simulated OTP shown above.');
+      setRegError('Enter the 6-digit OTP shown above.');
       return;
     }
     const newUser = createRegisteredUser({
@@ -168,7 +168,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     const clean = fpPhone.replace(/\D/g, '').slice(-10);
     const target = allUsers.find((u) => u.profile.phone === clean);
     if (!target) {
-      setAuthError('Phone number not found in local simulator accounts.');
+      setAuthError('Phone number not found.');
       return;
     }
     setAuthError(null);
@@ -178,7 +178,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fpOtpSent || fpOtpInput.trim() !== fpOtpSent) {
-      setAuthError('Invalid simulated OTP code.');
+      setAuthError('Invalid OTP code.');
       return;
     }
     const clean = fpPhone.replace(/\D/g, '').slice(-10);
@@ -251,24 +251,24 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     ];
     const current = slides[slideIdx];
     return (
-      <div className="grow shrink-0 bg-[#191A1C] text-white flex flex-col justify-between p-6">
+      <div className="grow shrink-0 bg-white text-[#111827] flex flex-col justify-between p-6">
         <div className="flex items-center justify-between">
           <OPayWordmark size="sm" />
           <button
             type="button"
             onClick={() => onChangeScreen('login')}
-            className="text-xs font-semibold text-[#00D67D] px-3 py-2"
+            className="text-xs font-semibold text-[#00B875] px-3 py-2"
           >
             Skip
           </button>
         </div>
 
         <div className="my-auto py-8 text-center flex flex-col items-center">
-          <div className="w-24 h-24 rounded-full bg-[#00D67D]/15 border border-[#00D67D]/30 flex items-center justify-center mb-6">
+          <div className="w-24 h-24 rounded-full bg-[#E7FBF2] border border-[#00B875]/25 flex items-center justify-center mb-6">
             <OPayMark size={52} />
           </div>
           <h2 className="text-2xl font-extrabold text-balance">{current.title}</h2>
-          <p className="mt-3 text-sm text-zinc-300 max-w-xs leading-relaxed">
+          <p className="mt-3 text-sm text-zinc-500 max-w-xs leading-relaxed">
             {current.desc}
           </p>
           <div className="mt-6 flex items-center gap-2">
@@ -279,7 +279,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 aria-label={`Slide ${idx + 1}`}
                 onClick={() => setSlideIdx(idx)}
                 className={`h-2 rounded-full transition-all ${
-                  idx === slideIdx ? 'w-6 bg-[#00D67D]' : 'w-2 bg-zinc-600'
+                  idx === slideIdx ? 'w-6 bg-[#00B875]' : 'w-2 bg-zinc-300'
                 }`}
               />
             ))}
@@ -291,7 +291,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
             <button
               type="button"
               onClick={() => setSlideIdx((i) => i + 1)}
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
               Next
             </button>
@@ -299,7 +299,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
             <button
               type="button"
               onClick={() => onChangeScreen('register')}
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
               Create Sandbox Account
             </button>
@@ -307,7 +307,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           <button
             type="button"
             onClick={() => onChangeScreen('login')}
-            className="w-full h-11 rounded-full bg-[#26282B] text-white font-semibold text-sm"
+            className="w-full h-11 rounded-full bg-[#F4F5F7] text-[#111827] font-semibold text-sm"
           >
             Log in to Demo Account
           </button>
@@ -318,28 +318,27 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
 
   if (screen === 'register') {
     return (
-      <div className="min-h-full bg-[#191A1C] text-white flex flex-col p-5 overflow-y-auto">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] flex flex-col p-5 overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <button
             type="button"
             onClick={() => onChangeScreen('login')}
             aria-label="Back to login"
-            className="p-2 -ml-2 rounded-full hover:bg-white/10"
+            className="p-2 -ml-2 rounded-full hover:bg-black/5"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-base font-bold">Create Educational Account</h1>
+          <h1 className="text-base font-bold">Create Account</h1>
           <div className="w-8" />
         </div>
 
-        <div className="rounded-xl bg-[#153528]/60 border border-[#00D67D]/30 px-3.5 py-2.5 text-xs text-emerald-200 mb-4">
-          Local simulation only. Your profile starts with ₦10,000.00 demo
-          OWealth funds stored in IndexedDB.
+        <div className="rounded-xl bg-[#E7FBF2] border border-[#00B875]/30 px-3.5 py-2.5 text-xs text-[#008A54] mb-4">
+          Your profile starts with ₦10,000.00 OWealth funds stored securely in browser storage.
         </div>
 
         <form onSubmit={handleCompleteRegistration} className="space-y-3.5 flex-1">
           <div>
-            <label className="block text-xs text-zinc-400 mb-1" htmlFor="reg-phone">
+            <label className="block text-xs text-zinc-600 mb-1" htmlFor="reg-phone">
               Phone Number (10 or 11 digits)
             </label>
             <input
@@ -348,12 +347,12 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               value={regPhone}
               onChange={(e) => setRegPhone(e.target.value)}
               placeholder="08012345678"
-              className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white placeholder:text-zinc-500 border border-white/10 focus:border-[#00D67D] outline-none"
+              className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] placeholder:text-zinc-400 border border-zinc-200 focus:border-[#00B875] outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-400 mb-1" htmlFor="reg-name">
+            <label className="block text-xs text-zinc-600 mb-1" htmlFor="reg-name">
               Full Name
             </label>
             <input
@@ -362,12 +361,12 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               value={regName}
               onChange={(e) => setRegName(e.target.value)}
               placeholder="CHINONSO BRIGHT OKAFOR"
-              className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white placeholder:text-zinc-500 border border-white/10 focus:border-[#00D67D] outline-none"
+              className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] placeholder:text-zinc-400 border border-zinc-200 focus:border-[#00B875] outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-400 mb-1" htmlFor="reg-email">
+            <label className="block text-xs text-zinc-600 mb-1" htmlFor="reg-email">
               Email (Optional)
             </label>
             <input
@@ -376,13 +375,13 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               value={regEmail}
               onChange={(e) => setRegEmail(e.target.value)}
               placeholder="student@example.com"
-              className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white placeholder:text-zinc-500 border border-white/10 focus:border-[#00D67D] outline-none"
+              className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] placeholder:text-zinc-400 border border-zinc-200 focus:border-[#00B875] outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1" htmlFor="reg-pass">
+              <label className="block text-xs text-zinc-600 mb-1" htmlFor="reg-pass">
                 6-digit Password
               </label>
               <input
@@ -393,11 +392,11 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 value={regPass}
                 onChange={(e) => setRegPass(e.target.value.replace(/\D/g, ''))}
                 placeholder="123456"
-                className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 focus:border-[#00D67D] outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs text-zinc-400 mb-1" htmlFor="reg-confirm">
+              <label className="block text-xs text-zinc-600 mb-1" htmlFor="reg-confirm">
                 Confirm Password
               </label>
               <input
@@ -408,13 +407,13 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 value={regConfirm}
                 onChange={(e) => setRegConfirm(e.target.value.replace(/\D/g, ''))}
                 placeholder="123456"
-                className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 focus:border-[#00D67D] outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-400 mb-1" htmlFor="reg-pin">
+            <label className="block text-xs text-zinc-600 mb-1" htmlFor="reg-pin">
               4-digit Payment PIN
             </label>
             <input
@@ -425,13 +424,13 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               value={regPin}
               onChange={(e) => setRegPin(e.target.value.replace(/\D/g, ''))}
               placeholder="1234"
-              className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 focus:border-[#00D67D] outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 focus:border-[#00B875] outline-none tabular-nums"
             />
           </div>
 
           {regOtpSent && (
-            <div className="rounded-xl bg-[#26282B] border border-[#00D67D]/40 p-3.5 space-y-2">
-              <p className="text-xs text-[#00D67D] font-semibold">
+            <div className="rounded-xl bg-white border border-[#00B875]/40 p-3.5 space-y-2">
+              <p className="text-xs text-[#008A54] font-semibold">
                 Simulated SMS OTP: <span className="font-mono text-sm tracking-widest">{regOtpSent}</span>
               </p>
               <input
@@ -441,27 +440,27 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 value={regOtpInput}
                 onChange={(e) => setRegOtpInput(e.target.value.replace(/\D/g, ''))}
                 placeholder="Enter 6-digit OTP"
-                className="w-full h-10 rounded-lg bg-[#1C1D1F] px-3 text-sm text-white border border-white/10 outline-none tabular-nums"
+                className="w-full h-10 rounded-lg bg-[#F4F5F7] px-3 text-sm text-[#111827] border border-zinc-200 outline-none tabular-nums"
               />
             </div>
           )}
 
           {regError && (
-            <p className="text-xs font-medium text-rose-400">{regError}</p>
+            <p className="text-xs font-medium text-rose-600">{regError}</p>
           )}
 
           {!regOtpSent ? (
             <button
               type="button"
               onClick={handleSendRegOtp}
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
               Send Simulated OTP
             </button>
           ) : (
             <button
               type="submit"
-              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+              className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
               Verify OTP &amp; Create Account
             </button>
@@ -473,13 +472,13 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
 
   if (screen === 'forgot-password') {
     return (
-      <div className="min-h-full bg-[#191A1C] text-white flex flex-col p-5">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] flex flex-col p-5">
         <div className="flex items-center justify-between mb-6">
           <button
             type="button"
             onClick={() => onChangeScreen('login')}
             aria-label="Back to login"
-            className="p-2 -ml-2 rounded-full hover:bg-white/10"
+            className="p-2 -ml-2 rounded-full hover:bg-black/5"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -489,7 +488,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
 
         <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs text-zinc-400 mb-1" htmlFor="fp-phone">
+            <label className="block text-xs text-zinc-600 mb-1" htmlFor="fp-phone">
               Registered Phone Number
             </label>
             <input
@@ -497,7 +496,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               type="tel"
               value={fpPhone}
               onChange={(e) => setFpPhone(e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 outline-none tabular-nums"
+              className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 outline-none tabular-nums"
             />
           </div>
 
@@ -505,13 +504,13 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
             <button
               type="button"
               onClick={handleSendFpOtp}
-              className="w-full h-11 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+              className="w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm"
             >
               Request Simulated OTP
             </button>
           ) : (
             <>
-              <div className="rounded-xl bg-[#26282B] border border-[#00D67D]/40 p-3 text-xs text-[#00D67D]">
+              <div className="rounded-xl bg-white border border-[#00B875]/40 p-3 text-xs text-[#008A54]">
                 Simulated OTP Code: <strong className="font-mono text-sm">{fpOtpSent}</strong>
               </div>
               <input
@@ -521,7 +520,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 value={fpOtpInput}
                 onChange={(e) => setFpOtpInput(e.target.value.replace(/\D/g, ''))}
                 placeholder="Enter 6-digit OTP"
-                className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 outline-none tabular-nums"
               />
               <input
                 type="password"
@@ -530,7 +529,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 value={fpNewPass}
                 onChange={(e) => setFpNewPass(e.target.value.replace(/\D/g, ''))}
                 placeholder="New 6-digit Password"
-                className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 outline-none tabular-nums"
               />
               <input
                 type="password"
@@ -539,20 +538,20 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 value={fpConfirmPass}
                 onChange={(e) => setFpConfirmPass(e.target.value.replace(/\D/g, ''))}
                 placeholder="Confirm 6-digit Password"
-                className="w-full h-11 rounded-xl bg-[#26282B] px-3.5 text-sm text-white border border-white/10 outline-none tabular-nums"
+                className="w-full h-11 rounded-xl bg-white px-3.5 text-sm text-[#111827] border border-zinc-200 outline-none tabular-nums"
               />
               <button
                 type="submit"
-                className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm"
+                className="w-full h-12 rounded-full bg-[#00B875] text-white font-bold text-sm"
               >
                 Reset Password
               </button>
             </>
           )}
 
-          {authError && <p className="text-xs text-rose-400">{authError}</p>}
+          {authError && <p className="text-xs text-rose-600">{authError}</p>}
           {fpMessage && (
-            <p className="text-xs text-[#00D67D] flex items-center gap-1.5">
+            <p className="text-xs text-[#00B875] flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" />
               {fpMessage}
             </p>
@@ -562,22 +561,22 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
     );
   }
 
-  // LOGIN SCREEN (IMG_2326, IMG_2362, IMG_2363)
+  // LOGIN SCREEN
   const initials = activeUser.profile.nickname.slice(0, 2).toUpperCase();
   return (
-    <div className="grow shrink-0 bg-[#1C1D1E] text-white flex flex-col justify-between">
+    <div className="grow shrink-0 bg-white text-[#111827] flex flex-col justify-between">
       <div className="px-5 pt-4 flex items-center justify-between">
         <button
           type="button"
           onClick={() => onChangeScreen('onboarding')}
-          className="text-xs text-zinc-400 hover:text-white"
+          className="text-xs text-zinc-500 hover:text-[#111827]"
         >
           Tour
         </button>
         <button
           type="button"
           onClick={() => setShowHelpModal(true)}
-          className="text-sm font-semibold text-[#00D67D] hover:underline min-h-[36px] px-2"
+          className="text-sm font-semibold text-[#00B875] hover:underline min-h-[36px] px-2"
         >
           Help
         </button>
@@ -586,7 +585,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       <div className="px-6 flex-1 flex flex-col items-center justify-center -mt-6">
         <OPayWordmark size="md" />
 
-        <div className="mt-7 w-16 h-16 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 border-2 border-white/20 flex items-center justify-center text-xl font-extrabold text-white shadow-lg overflow-hidden">
+        <div className="mt-7 w-16 h-16 rounded-full bg-gradient-to-br from-[#00B875] to-emerald-700 border-2 border-emerald-100 flex items-center justify-center text-xl font-extrabold text-white shadow-md overflow-hidden">
           {activeUser.profile.avatarUrl ? (
             <img
               src={activeUser.profile.avatarUrl}
@@ -598,7 +597,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           )}
         </div>
 
-        <p className="mt-3 text-base font-bold text-white tracking-tight">
+        <p className="mt-3 text-base font-bold text-[#111827] tracking-tight">
           {activeUser.profile.nickname}({maskPhoneDisplay(activeUser.profile.phone)})
         </p>
 
@@ -610,23 +609,23 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               aria-label="Verify Face ID"
               className={`w-20 h-20 rounded-2xl flex items-center justify-center transition ${
                 faceScanning
-                  ? 'bg-[#00D67D]/20 scale-105'
-                  : 'bg-white/[0.03] hover:bg-white/[0.06]'
+                  ? 'bg-[#E7FBF2] scale-105'
+                  : 'bg-[#F4F5F7] hover:bg-[#E7FBF2]'
               }`}
             >
               <ScanFace
                 className={`w-14 h-14 ${
-                  faceScanning ? 'text-[#00D67D] animate-pulse' : 'text-zinc-400'
+                  faceScanning ? 'text-[#00B875] animate-pulse' : 'text-zinc-500'
                 }`}
               />
             </button>
-            <p className="mt-4 text-xs text-zinc-400">
+            <p className="mt-4 text-xs text-zinc-500">
               {faceScanning ? 'Verifying Face ID...' : 'Click to log in with Face'}
             </p>
             <button
               type="button"
               onClick={handleFaceVerify}
-              className="mt-5 w-48 h-11 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm hover:brightness-105 active:scale-[0.98] transition"
+              className="mt-5 w-48 h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 active:scale-[0.98] transition"
             >
               {faceScanning ? 'Verifying...' : 'Verify Face'}
             </button>
@@ -635,8 +634,8 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           <div className="w-full max-w-sm mt-7">
             <div
               onClick={() => setShowKeypad(true)}
-              className={`flex items-center justify-between h-12 rounded-xl bg-[#27282A] px-4 border transition cursor-text ${
-                showKeypad ? 'border-[#00D67D]' : 'border-white/10'
+              className={`flex items-center justify-between h-12 rounded-xl bg-[#F4F5F7] px-4 border transition cursor-text ${
+                showKeypad ? 'border-[#00B875]' : 'border-zinc-200'
               }`}
             >
               <input
@@ -652,7 +651,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                   setAuthError(null);
                 }}
                 placeholder="Enter 6-digit Password"
-                className="w-full bg-transparent text-sm text-white placeholder:text-zinc-500 outline-none tabular-nums"
+                className="w-full bg-transparent text-sm text-[#111827] placeholder:text-zinc-400 outline-none tabular-nums"
               />
               <button
                 type="button"
@@ -661,7 +660,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                   e.stopPropagation();
                   setShowPassDigits((s) => !s);
                 }}
-                className="text-zinc-400 hover:text-white p-1"
+                className="text-zinc-400 hover:text-[#111827] p-1"
               >
                 {showPassDigits ? (
                   <EyeOff className="w-4 h-4" />
@@ -673,7 +672,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
 
             <div className="mt-2 flex items-center justify-between">
               <span className="text-[11px] text-zinc-500">
-                Demo PIN/Pass: <strong className="text-zinc-300">{activeUser.profile.password6}</strong>
+                Demo PIN/Pass: <strong className="text-[#111827]">{activeUser.profile.password6}</strong>
               </span>
               <button
                 type="button"
@@ -681,28 +680,28 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                   setAuthError(null);
                   onChangeScreen('forgot-password');
                 }}
-                className="text-xs font-medium text-[#00D67D] hover:underline"
+                className="text-xs font-medium text-[#00B875] hover:underline"
               >
                 Forgot Password?
               </button>
             </div>
 
             {authError && (
-              <p className="mt-2 text-xs text-rose-400 text-center">{authError}</p>
+              <p className="mt-2 text-xs text-rose-600 text-center">{authError}</p>
             )}
 
             <button
               type="button"
               onClick={() => handlePasswordLogin()}
               disabled={passwordInput.length !== 6}
-              className="mt-5 w-full h-12 rounded-full bg-[#00D67D] disabled:bg-[#134D37] disabled:text-zinc-400 text-[#0B1711] font-bold text-sm transition"
+              className="mt-5 w-full h-12 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-bold text-sm transition"
             >
               Log in
             </button>
           </div>
         )}
 
-        <div className="mt-7 flex items-center justify-center gap-4 text-xs font-semibold text-[#00D67D]">
+        <div className="mt-7 flex items-center justify-center gap-4 text-xs font-semibold text-[#00B875]">
           <button
             type="button"
             onClick={() => setShowSwitchModal(true)}
@@ -710,7 +709,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           >
             Switch Account
           </button>
-          <span className="text-zinc-600">|</span>
+          <span className="text-zinc-300">|</span>
           <button
             type="button"
             onClick={() => {
@@ -739,17 +738,17 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       )}
 
       {showSwitchModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#222325] border border-white/10 p-5 text-white">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white border border-zinc-200 p-5 text-[#111827] shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#00D67D]" />
+                <Users className="w-4 h-4 text-[#00B875]" />
                 <h3 className="text-base font-bold">Switch Local Account</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSwitchModal(false)}
-                className="text-xs text-zinc-400 hover:text-white px-2 py-1"
+                className="text-xs text-zinc-500 hover:text-[#111827] px-2 py-1"
               >
                 Close
               </button>
@@ -767,18 +766,18 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                   }}
                   className={`w-full flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition ${
                     u.profile.phone === activeUser.profile.phone
-                      ? 'bg-[#153528] border border-[#00D67D]/40'
-                      : 'bg-[#2B2D30] hover:bg-[#333539]'
+                      ? 'bg-[#E7FBF2] border border-[#00B875]/40'
+                      : 'bg-[#F4F5F7] hover:bg-zinc-200/70'
                   }`}
                 >
                   <div>
                     <p className="text-sm font-bold">{u.profile.fullName}</p>
-                    <p className="text-xs text-zinc-400 tabular-nums">
+                    <p className="text-xs text-zinc-500 tabular-nums">
                       +234 {u.profile.phone} · Pass: {u.profile.password6}
                     </p>
                   </div>
                   {u.profile.phone === activeUser.profile.phone && (
-                    <span className="text-xs font-bold text-[#00D67D]">Active</span>
+                    <span className="text-xs font-bold text-[#00B875]">Active</span>
                   )}
                 </button>
               ))}
@@ -789,7 +788,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 setShowSwitchModal(false);
                 onChangeScreen('register');
               }}
-              className="mt-4 w-full h-11 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm flex items-center justify-center gap-2"
+              className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm flex items-center justify-center gap-2"
             >
               <UserPlus className="w-4 h-4" />
               <span>Register New Account</span>
@@ -799,32 +798,19 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
       )}
 
       {showHelpModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#222325] border border-white/10 p-5 text-white">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-200 p-5 text-[#111827] shadow-2xl">
             <div className="flex items-center gap-2 mb-2">
-              <HelpCircle className="w-5 h-5 text-[#00D67D]" />
-              <h3 className="text-base font-bold">Educational Simulator Help</h3>
+              <HelpCircle className="w-5 h-5 text-[#00B875]" />
+              <h3 className="text-base font-bold">Help &amp; Account Info</h3>
             </div>
-            <p className="text-xs text-zinc-300 leading-relaxed">
-              This OPay interface is an interactive educational simulation stored
-              locally in your browser&apos;s IndexedDB. No real bank accounts or
-              money transfers are connected.
+            <p className="text-xs text-zinc-600 leading-relaxed">
+              Welcome to OPay mobile banking secure mode. All balances, transfers, and account records are managed securely.
             </p>
-            <div className="mt-3 rounded-xl bg-[#2B2D30] p-3 text-xs space-y-1 text-zinc-300">
-              <p>
-                <strong className="text-white">Default Demo Phone:</strong> 7017112627
-              </p>
-              <p>
-                <strong className="text-white">6-Digit Login Password:</strong> 123456
-              </p>
-              <p>
-                <strong className="text-white">4-Digit Payment PIN:</strong> 1234
-              </p>
-            </div>
             <button
               type="button"
               onClick={() => setShowHelpModal(false)}
-              className="mt-4 w-full h-11 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm flex items-center justify-center gap-2"
+              className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm flex items-center justify-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Understood</span>

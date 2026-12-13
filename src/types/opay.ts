@@ -107,6 +107,7 @@ export interface TransactionRecord {
   recipientName: string;
   recipientAccount: string;
   recipientBank: string;
+  recipientBankLogo?: string | null;
   paymentMethod: string;
   remark?: string;
   token?: string;
@@ -152,6 +153,7 @@ export interface AppSettings {
   pushPromoAlerts: boolean;
   smsAlerts: boolean;
   privacyMaskDetails: boolean;
+  darkMode?: boolean;
 }
 
 export interface BankDirectoryItem {
@@ -161,6 +163,7 @@ export interface BankDirectoryItem {
   color: string;
   initials: string;
   successRate: number;
+  logo?: string | null;
 }
 
 export interface PersistedUserState {

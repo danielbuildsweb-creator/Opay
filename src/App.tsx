@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
-import {Check, Copy, ShieldCheck} from 'lucide-react';
+import {ShieldCheck} from 'lucide-react';
 import {
   AppSettings,
   AuthScreen,
@@ -92,35 +92,54 @@ export default function App() {
     bank: string;
   } | null>(null);
 
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
   useEffect(() => {
+    const initialPrefs = getLocalPrefs();
+    if (typeof initialPrefs.darkMode === 'boolean') {
+      document.documentElement.classList.toggle('dark', initialPrefs.darkMode);
+    }
+
     let mounted = true;
     (async () => {
-      const {activeUser, allUsers: users} = await ensureSeededDatabase();
-      if (!mounted) return;
-      setUserState(activeUser);
-      setAllUsers(users);
+      try {
+        const {activeUser, allUsers: users} = await ensureSeededDatabase();
+        if (!mounted) return;
+        setUserState(activeUser);
+        setAllUsers(users);
+      } catch {
+        if (!mounted) return;
+        const fallbackUser = createDefaultUserState();
+        setUserState(fallbackUser);
+        setAllUsers([fallbackUser]);
+      } finally {
+        if (mounted) {
+          const params = new URLSearchParams(window.location.search);
+          const autostart = params.get('autostart') === '1';
+          const view = params.get('view');
+          const prefs = getLocalPrefs();
 
-      const params = new URLSearchParams(window.location.search);
-      const autostart = params.get('autostart') === '1';
-      const view = params.get('view');
-      const prefs = getLocalPrefs();
-
-      if (view === 'monnify-enquiry') {
-        setIsAuthenticated(true);
-        setSubRoute('monnify-enquiry');
-      } else if (autostart || prefs.isAuthenticated) {
-        setIsAuthenticated(true);
-      } else {
-        setAuthScreen('splash');
+          if (view === 'monnify-enquiry') {
+            setIsAuthenticated(true);
+            setSubRoute('monnify-enquiry');
+          } else if (autostart || prefs.isAuthenticated) {
+            setIsAuthenticated(true);
+          } else {
+            setAuthScreen('splash');
+          }
+          setLoading(false);
+        }
       }
-      setLoading(false);
     })();
     return () => {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!userState) return;
+    const isDark = Boolean(userState.settings.darkMode);
+    document.documentElement.classList.toggle('dark', isDark);
+    saveLocalPrefs({darkMode: isDark});
+  }, [userState?.settings.darkMode]);
 
   const persistUser = useCallback(async (next: PersistedUserState) => {
     setUserState(next);
@@ -205,6 +224,7 @@ export default function App() {
         recipientName: paymentDraft.review.recipientName,
         recipientAccount: paymentDraft.review.recipientAccount,
         recipientBank: paymentDraft.review.recipientBank,
+        recipientBankLogo: paymentDraft.review.recipientBankLogo ?? null,
         remark: paymentDraft.remark,
         packageName: paymentDraft.review.packageName,
         isBankTransfer: paymentDraft.isBankTransfer,
@@ -228,7 +248,7 @@ export default function App() {
         setPinError(res.error ?? 'Payment error.');
         setPaymentStep('pin');
       }
-    }, 650);
+    }, 900);
   };
 
   const handleSimulatedCredit = async (
@@ -264,16 +284,10 @@ export default function App() {
     return {ok: res.ok, error: res.error};
   };
 
-  const copyDemoVal = (key: string, val: string) => {
-    navigator.clipboard?.writeText(val);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1500);
-  };
-
   if (loading || !userState) {
     return (
-      <div className="min-h-screen bg-[#121314] flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-4 border-[#00D67D]/30 border-t-[#00D67D] animate-spin" />
+      <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-[#00B875]/25 border-t-[#00B875] animate-spin" />
       </div>
     );
   }
@@ -413,9 +427,10 @@ export default function App() {
           onUpdateProfile={async (profile: UserProfile) =>
             persistUser({...userState, profile})
           }
-          onUpdateSettings={async (settings: AppSettings) =>
-            persistUser({...userState, settings})
-          }
+          onUpdateSettings={async (settings: AppSettings) => {
+            saveLocalPrefs({darkMode: Boolean(settings.darkMode)});
+            await persistUser({...userState, settings});
+          }}
           onMarkNotificationsRead={async (id?: string) => {
             const nextNotifs = userState.notifications.map((n) =>
               !id || n.id === id ? {...n, read: true} : n
@@ -525,24 +540,24 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#0D0E0F] text-white lg:py-6 lg:px-6 flex justify-center">
+    <div className="min-h-[100dvh] bg-[#EAECEF] text-[#111827] lg:py-6 lg:px-6 flex justify-center">
       <div className="w-full max-w-6xl flex flex-col lg:flex-row items-stretch lg:items-start justify-center gap-8">
         {/* Primary Interactive OPay Mobile Application Shell */}
-        <main className="relative w-full lg:max-w-[430px] h-[100dvh] max-h-[100dvh] lg:h-[844px] lg:min-h-[844px] lg:max-h-[844px] lg:rounded-[34px] lg:border lg:border-white/10 lg:shadow-[0_24px_80px_rgba(0,0,0,0.75)] bg-[#141516] flex flex-col overflow-hidden shrink-0">
+        <main className="relative w-full lg:max-w-[430px] h-[100dvh] max-h-[100dvh] lg:h-[844px] lg:min-h-[844px] lg:max-h-[844px] lg:rounded-[34px] lg:border lg:border-zinc-200/90 lg:shadow-[0_24px_64px_rgba(15,23,42,0.12)] bg-[#F4F5F7] flex flex-col overflow-hidden shrink-0">
           <OfflineIndicator />
 
-          {/* Simulated Credit Alert Push Banner (IMG_2358) */}
+          {/* Simulated Credit Alert Push Banner */}
           {creditAlertBanner && (
-            <div className="absolute top-3 left-3 right-3 z-50 rounded-2xl bg-[#27292C]/95 backdrop-blur-md border border-white/15 p-3 shadow-2xl flex items-start gap-3">
+            <div className="absolute top-3 left-3 right-3 z-50 rounded-2xl bg-white/95 backdrop-blur-md border border-zinc-200 p-3 shadow-lg flex items-start gap-3">
               <BankAvatarBadge bankName={creditAlertBanner.bank} size={36} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">
+                  <span className="font-bold text-[#111827]">
                     {creditAlertBanner.title}
                   </span>
                   <span className="text-[10px] text-zinc-400">now</span>
                 </div>
-                <p className="text-xs text-zinc-200 mt-0.5 leading-snug">
+                <p className="text-xs text-zinc-600 mt-0.5 leading-snug">
                   {creditAlertBanner.body}
                 </p>
               </div>
@@ -579,20 +594,20 @@ export default function App() {
 
         {/* Desktop Companion Panel (visible on lg: viewports for 1440px balance) */}
         <aside className="hidden lg:flex flex-1 flex-col gap-5 py-2 max-w-xl">
-          <div className="rounded-3xl bg-[#1A1C1E] border border-white/10 p-6 space-y-4">
+          <div className="rounded-3xl bg-white border border-zinc-200/80 shadow-xs p-6 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <OPayWordmark size="md" />
-                <p className="mt-1.5 text-sm text-zinc-400">
+                <p className="mt-1.5 text-sm text-zinc-500">
                   Interactive Educational Fintech &amp; PWA Simulator
                 </p>
               </div>
               <PWAInstallButton />
             </div>
 
-            <div className="rounded-2xl bg-[#153528]/70 border border-[#00D67D]/30 p-4 flex items-start gap-3">
-              <ShieldCheck className="w-5 h-5 text-[#00D67D] shrink-0 mt-0.5" />
-              <p className="text-xs text-emerald-100 leading-relaxed">
+            <div className="rounded-2xl bg-[#E9FBF3] border border-[#00B875]/25 p-4 flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-[#00B875] shrink-0 mt-0.5" />
+              <p className="text-xs text-[#0B5D3E] leading-relaxed">
                 All accounts, balances, transfers, utility tokens, and receipts
                 run locally in your browser using IndexedDB. No real banking
                 APIs or money transfers are connected.
@@ -600,84 +615,25 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-[#222426] p-3.5">
-                <p className="text-[11px] text-zinc-400">Available</p>
-                <p className="mt-1 text-base font-extrabold text-[#00D67D] tabular-nums">
+              <div className="rounded-2xl bg-[#F4F6F8] p-3.5">
+                <p className="text-[11px] text-zinc-500">Available</p>
+                <p className="mt-1 text-base font-extrabold text-[#00B875] tabular-nums">
                   {formatNaira(getAvailableBalance(userState))}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#222426] p-3.5">
-                <p className="text-[11px] text-zinc-400">Cashback</p>
-                <p className="mt-1 text-base font-extrabold text-white tabular-nums">
+              <div className="rounded-2xl bg-[#F4F6F8] p-3.5">
+                <p className="text-[11px] text-zinc-500">Cashback</p>
+                <p className="mt-1 text-base font-extrabold text-[#111827] tabular-nums">
                   {formatNaira(userState.balances.cashback)}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#222426] p-3.5">
-                <p className="text-[11px] text-zinc-400">Records</p>
-                <p className="mt-1 text-base font-extrabold text-white tabular-nums">
+              <div className="rounded-2xl bg-[#F4F6F8] p-3.5">
+                <p className="text-[11px] text-zinc-500">Records</p>
+                <p className="mt-1 text-base font-extrabold text-[#111827] tabular-nums">
                   {userState.transactions.length}
                 </p>
               </div>
             </div>
-          </div>
-
-          <div className="rounded-3xl bg-[#1A1C1E] border border-white/10 p-6 space-y-3">
-            <h2 className="text-sm font-bold text-white">
-              Demonstration Directory &amp; Test Cases
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Click any credential to copy and test transfers, bill lookups, or
-              validation errors.
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              {[
-                {label: 'Login Password', val: userState.profile.password6},
-                {label: 'Payment PIN', val: userState.profile.pin4},
-                {label: 'Moniepoint Demo', val: '7017112627'},
-                {label: 'OPay Mary Demo', val: '6104740690'},
-                {label: 'Access Bank Demo', val: '0123456789'},
-                {label: 'IKEDC Meter', val: '45012345678'},
-                {label: 'DStv Smartcard', val: '7029182736'},
-                {label: 'Invalid Account Test', val: '0000000000'},
-              ].map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => copyDemoVal(item.label, item.val)}
-                  className="rounded-xl bg-[#222426] hover:bg-[#2B2D30] px-3 py-2.5 flex items-center justify-between text-left transition"
-                >
-                  <div>
-                    <p className="text-[11px] text-zinc-400">{item.label}</p>
-                    <p className="font-mono font-bold text-zinc-100 mt-0.5">
-                      {item.val}
-                    </p>
-                  </div>
-                  {copiedKey === item.label ? (
-                    <Check className="w-3.5 h-3.5 text-[#00D67D]" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 text-zinc-500" />
-                  )}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setIsAuthenticated(true);
-                setSubRoute('monnify-enquiry');
-              }}
-              className="w-full rounded-xl bg-[#153528] hover:bg-[#194232] border border-[#00D67D]/35 px-3.5 py-2.5 flex items-center justify-between text-left transition"
-            >
-              <div>
-                <p className="text-xs font-bold text-[#00D67D]">
-                  Account Name Enquiry (Monnify Sandbox)
-                </p>
-                <p className="text-[11px] text-zinc-300 mt-0.5">
-                  Isolated read-only Nigerian bank account verification
-                </p>
-              </div>
-              <span className="text-xs font-bold text-[#00D67D]">Open →</span>
-            </button>
           </div>
         </aside>
       </div>

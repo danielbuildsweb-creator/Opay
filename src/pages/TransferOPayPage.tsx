@@ -135,14 +135,14 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
 
   if (step === 'amount' && selectedRecipient) {
     return (
-      <div className="min-h-full bg-[#141516] text-white flex flex-col justify-between">
+      <div className="min-h-full bg-[#F4F5F7] text-[#111827] flex flex-col justify-between">
         <div>
-          <header className="px-4 py-3 flex items-center justify-between">
+          <header className="px-4 py-3 flex items-center justify-between bg-white border-b border-zinc-100">
             <button
               type="button"
               onClick={() => setStep('recipient')}
               aria-label="Back to recipient selection"
-              className="p-2 -ml-2 rounded-full hover:bg-white/10"
+              className="p-2 -ml-2 rounded-full hover:bg-black/5"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -150,47 +150,47 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
             <button
               type="button"
               onClick={onOpenHistory}
-              className="text-sm font-semibold text-[#00D67D]"
+              className="text-sm font-semibold text-[#00B875]"
             >
               Records
             </button>
           </header>
 
-          <div className="px-4 space-y-3.5 pb-4">
+          <div className="px-4 space-y-3.5 pb-4 pt-3">
             <div className="flex items-center gap-3 pt-1">
-              <div className="w-11 h-11 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-full bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
                 <User className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-sm font-bold text-white">
+                <p className="text-sm font-bold text-[#111827]">
                   {selectedRecipient.accountName}
                 </p>
-                <p className="text-xs text-zinc-400 tabular-nums">
+                <p className="text-xs text-zinc-500 tabular-nums">
                   {formatSpacedAccount(selectedRecipient.accountNumber)}
                 </p>
               </div>
             </div>
 
-            <div className="relative rounded-2xl bg-[#222325] p-4">
-              <span className="absolute top-0 right-0 rounded-bl-xl rounded-tr-2xl bg-[#153528] text-[#00D67D] text-[10px] font-semibold px-2.5 py-1">
+            <div className="relative rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4">
+              <span className="absolute top-0 right-0 rounded-bl-xl rounded-tr-2xl bg-[#E7FBF2] text-[#008A54] text-[10px] font-semibold px-2.5 py-1">
                 No Transaction Fees
               </span>
 
-              <label className="block text-xs text-zinc-300 font-medium">
+              <label className="block text-xs text-zinc-500 font-medium">
                 Amount
               </label>
 
               {magnitude && (
-                <span className="mt-2 inline-block rounded bg-zinc-600/70 px-2 py-0.5 text-[10px] font-semibold text-zinc-100">
+                <span className="mt-2 inline-block rounded bg-[#E7FBF2] px-2 py-0.5 text-[10px] font-semibold text-[#008A54]">
                   {magnitude}
                 </span>
               )}
 
               <div
                 onClick={() => setShowKeypad(true)}
-                className="mt-2 pb-2 border-b border-[#00D67D]/70 flex items-baseline gap-1.5 cursor-text"
+                className="mt-2 pb-2 border-b border-[#00B875] flex items-baseline gap-1.5 cursor-text"
               >
-                <span className="text-2xl font-extrabold text-white">₦</span>
+                <span className="text-2xl font-extrabold text-[#111827]">₦</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -203,7 +203,7 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
                     setAmountError(null);
                   }}
                   placeholder="10.00-5,000,000.00"
-                  className="w-full bg-transparent text-2xl font-extrabold text-white placeholder:text-zinc-500 placeholder:text-lg outline-none tabular-nums"
+                  className="w-full bg-transparent text-2xl font-extrabold text-[#111827] placeholder:text-zinc-400 placeholder:text-lg outline-none tabular-nums"
                 />
               </div>
 
@@ -218,8 +218,8 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
                     }}
                     className={`h-10 rounded-xl text-xs font-bold tabular-nums transition ${
                       numericAmount === preset
-                        ? 'bg-[#153528] text-[#00D67D] border border-[#00D67D]/40'
-                        : 'bg-[#2C2E31] text-zinc-200 hover:bg-[#34363A]'
+                        ? 'bg-[#E7FBF2] text-[#008A54] border border-[#00B875]/40'
+                        : 'bg-[#F4F5F7] text-[#111827] hover:bg-zinc-200/70'
                     }`}
                   >
                     ₦{preset.toLocaleString()}
@@ -228,10 +228,10 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#222325] p-4">
+            <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4">
               <label
                 htmlFor="opay-remark"
-                className="block text-xs text-zinc-300 font-medium mb-2"
+                className="block text-xs text-zinc-500 font-medium mb-2"
               >
                 Remark
               </label>
@@ -241,7 +241,7 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
                 value={remark}
                 onChange={(e) => setRemark(e.target.value)}
                 placeholder="What's this for? (Optional)"
-                className="w-full bg-transparent border-b border-white/10 pb-2 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-[#00D67D]"
+                className="w-full bg-transparent border-b border-zinc-200 pb-2 text-sm text-[#111827] placeholder:text-zinc-400 outline-none focus:border-[#00B875]"
               />
               <div className="mt-3 grid grid-cols-2 gap-2.5">
                 {['Purchase', 'Personal'].map((preset) => (
@@ -251,8 +251,8 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
                     onClick={() => setRemark(preset)}
                     className={`h-9 rounded-xl text-xs font-semibold transition ${
                       remark === preset
-                        ? 'bg-[#153528] text-[#00D67D]'
-                        : 'bg-[#2C2E31] text-zinc-300 hover:bg-[#35373B]'
+                        ? 'bg-[#E7FBF2] text-[#008A54]'
+                        : 'bg-[#F4F5F7] text-zinc-600 hover:bg-zinc-200/70'
                     }`}
                   >
                     {preset}
@@ -262,14 +262,14 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
             </div>
 
             {amountError && (
-              <p className="text-xs text-rose-400 px-1">{amountError}</p>
+              <p className="text-xs text-rose-600 px-1">{amountError}</p>
             )}
 
             <button
               type="button"
               onClick={handleConfirm}
               disabled={numericAmount < 10}
-              className="w-full h-12 rounded-full bg-[#00D67D] disabled:bg-[#144B35] disabled:text-zinc-400 text-[#0B1711] font-extrabold text-sm transition"
+              className="w-full h-12 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-extrabold text-sm transition"
             >
               Confirm
             </button>
@@ -288,15 +288,15 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
     );
   }
 
-  // RECIPIENT SELECTION STEP (IMG_2345, IMG_2346)
+  // RECIPIENT SELECTION STEP
   return (
-    <div className="min-h-full bg-[#141516] text-white pb-6">
-      <header className="px-4 py-3 flex items-center justify-between">
+    <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-6">
+      <header className="px-4 py-3 flex items-center justify-between bg-white border-b border-zinc-100">
         <button
           type="button"
           onClick={onBack}
           aria-label="Back to dashboard"
-          className="p-2 -ml-2 rounded-full hover:bg-white/10"
+          className="p-2 -ml-2 rounded-full hover:bg-black/5"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
@@ -304,18 +304,18 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
         <button
           type="button"
           onClick={onOpenHistory}
-          className="text-sm font-semibold text-[#00D67D]"
+          className="text-sm font-semibold text-[#00B875]"
         >
           History
         </button>
       </header>
 
-      <div className="px-3.5 space-y-3.5">
+      <div className="px-3.5 pt-3 space-y-3.5">
         {/* Promo Ad Card */}
         <button
           type="button"
           onClick={onOpenBetting}
-          className="w-full rounded-2xl bg-gradient-to-r from-[#DCE7E4] to-[#E9F2EF] p-3.5 text-left text-[#111827] flex items-center justify-between"
+          className="w-full rounded-2xl bg-gradient-to-r from-[#E6F6F0] to-[#F3FBF8] border border-emerald-100 p-3.5 text-left text-[#111827] flex items-center justify-between"
         >
           <div>
             <span className="text-[10px] font-extrabold tracking-wider text-emerald-700">
@@ -333,31 +333,31 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
         </button>
 
         {/* Instant Banner */}
-        <div className="rounded-xl bg-[#153D2C] px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#00D67D]">
-          <span className="w-5 h-5 rounded-full bg-[#00D67D] text-[#0B1711] flex items-center justify-center font-extrabold text-[11px]">
+        <div className="rounded-xl bg-[#E7FBF2] px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#008A54]">
+          <span className="w-5 h-5 rounded-full bg-[#00B875] text-white flex items-center justify-center font-extrabold text-[11px]">
             ₦
           </span>
           <span>Instant, Zero Issues, Free</span>
         </div>
 
         {/* Recipient Account Input */}
-        <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
-          <h2 className="text-sm font-bold text-white">Recipient Account</h2>
-          <div className="flex items-center gap-2 rounded-xl bg-[#2B2D30] px-3.5 h-12 border border-white/5 focus-within:border-[#00D67D]">
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+          <h2 className="text-sm font-bold text-[#111827]">Recipient Account</h2>
+          <div className="flex items-center gap-2 rounded-xl bg-[#F4F5F7] px-3.5 h-12 border border-zinc-200 focus-within:border-[#00B875]">
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Phone No./OPay Account No./Name"
               aria-label="Phone No. or OPay Account No. or Name"
-              className="w-full bg-transparent text-sm text-white placeholder:text-zinc-500 outline-none"
+              className="w-full bg-transparent text-sm text-[#111827] placeholder:text-zinc-400 outline-none"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="text-zinc-400 hover:text-white"
+                className="text-zinc-400 hover:text-[#111827]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -366,7 +366,7 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
                 type="button"
                 onClick={onOpenQr}
                 aria-label="Scan OPay QR"
-                className="text-zinc-400 hover:text-white"
+                className="text-zinc-400 hover:text-[#111827]"
               >
                 <QrCode className="w-5 h-5" />
               </button>
@@ -377,8 +377,8 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
             <div
               className={`rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 ${
                 lookup.found
-                  ? 'bg-[#153528] text-[#00D67D]'
-                  : 'bg-rose-500/15 text-rose-300'
+                  ? 'bg-[#E7FBF2] text-[#008A54]'
+                  : 'bg-rose-50 text-rose-700'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -397,58 +397,39 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
                     });
                     setStep('amount');
                   }}
-                  className="rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold px-3 py-1 text-xs shrink-0"
+                  className="rounded-full bg-[#00B875] text-white font-extrabold px-3 py-1 text-xs shrink-0"
                 >
                   Next
                 </button>
               )}
             </div>
           )}
-
-          <p className="text-xs text-zinc-400">
-            Don&apos;t know the recipient&apos;s OPay account number?{' '}
-            <button
-              type="button"
-              onClick={() => setQuery('6104740690')}
-              className="text-[#00D67D] font-semibold hover:underline"
-            >
-              Try demo 6104740690
-            </button>
-            {' · '}
-            <button
-              type="button"
-              onClick={() => setQuery('7049824929')}
-              className="text-[#00D67D] font-semibold hover:underline"
-            >
-              7049824929 &gt;
-            </button>
-          </p>
         </div>
 
         {/* Suggested Recipient */}
         {frequentRecipient && (
-          <div className="rounded-2xl bg-[#222325] p-4">
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4">
             <div className="flex items-center gap-2 mb-3">
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="text-sm font-bold text-[#111827]">
                 Suggested Recipient
               </h3>
-              <span className="rounded-full bg-[#2E3033] text-zinc-300 text-[10px] font-semibold px-2.5 py-0.5">
+              <span className="rounded-full bg-[#F4F5F7] text-zinc-600 text-[10px] font-semibold px-2.5 py-0.5">
                 Frequent
               </span>
             </div>
             <button
               type="button"
               onClick={() => selectBeneficiary(frequentRecipient)}
-              className="w-full rounded-xl bg-[#1A3127] hover:bg-[#1F3A2E] px-3.5 py-3 flex items-center gap-3 text-left transition"
+              className="w-full rounded-xl bg-[#EFFBF6] hover:bg-[#E2F7EE] px-3.5 py-3 flex items-center gap-3 text-left transition"
             >
-              <div className="w-10 h-10 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-white text-[#00B875] flex items-center justify-center shrink-0 shadow-xs">
                 <User className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-sm font-bold text-white">
+                <p className="text-sm font-bold text-[#111827]">
                   {frequentRecipient.accountName}
                 </p>
-                <p className="text-xs text-zinc-300 tabular-nums">
+                <p className="text-xs text-zinc-500 tabular-nums">
                   {formatSpacedAccount(frequentRecipient.accountNumber)}
                 </p>
               </div>
@@ -457,52 +438,52 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
         )}
 
         {/* Recents & Favourites */}
-        <div className="rounded-2xl bg-[#222325] p-4">
-          <div className="grid grid-cols-2 border-b border-white/5 pb-2.5 text-sm font-semibold">
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4">
+          <div className="grid grid-cols-2 border-b border-zinc-100 pb-2.5 text-sm font-semibold">
             <button
               type="button"
               onClick={() => setTab('recents')}
               className={`relative text-center pb-1 ${
-                tab === 'recents' ? 'text-[#00D67D]' : 'text-zinc-400'
+                tab === 'recents' ? 'text-[#00B875]' : 'text-zinc-400'
               }`}
             >
               Recents
               {tab === 'recents' && (
-                <span className="block w-8 h-1 bg-[#00D67D] rounded-full mx-auto mt-1" />
+                <span className="block w-8 h-1 bg-[#00B875] rounded-full mx-auto mt-1" />
               )}
             </button>
             <button
               type="button"
               onClick={() => setTab('favourites')}
               className={`relative text-center pb-1 ${
-                tab === 'favourites' ? 'text-[#00D67D]' : 'text-zinc-400'
+                tab === 'favourites' ? 'text-[#00B875]' : 'text-zinc-400'
               }`}
             >
               Favourites
               {tab === 'favourites' && (
-                <span className="block w-8 h-1 bg-[#00D67D] rounded-full mx-auto mt-1" />
+                <span className="block w-8 h-1 bg-[#00B875] rounded-full mx-auto mt-1" />
               )}
             </button>
           </div>
 
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-zinc-100">
             {(showAllSheet ? listRecipients : listRecipients.slice(0, 3)).map(
               (b) => (
                 <button
                   key={b.id}
                   type="button"
                   onClick={() => selectBeneficiary(b)}
-                  className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition"
+                  className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-zinc-50 transition"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[#F4F5F7] text-zinc-600 flex items-center justify-center shrink-0">
                       <User className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-white truncate">
+                      <p className="text-sm font-bold text-[#111827] truncate">
                         {b.accountName}
                       </p>
-                      <p className="text-xs text-zinc-400 tabular-nums">
+                      <p className="text-xs text-zinc-500 tabular-nums">
                         {formatSpacedAccount(b.accountNumber)}
                       </p>
                     </div>
@@ -514,8 +495,8 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
               )
             )}
             {listRecipients.length === 0 && (
-              <div className="py-6 text-center text-xs text-zinc-400 flex flex-col items-center gap-1.5">
-                <Search className="w-5 h-5 text-zinc-500" />
+              <div className="py-6 text-center text-xs text-zinc-500 flex flex-col items-center gap-1.5">
+                <Search className="w-5 h-5 text-zinc-400" />
                 <span>No matching OPay contacts found.</span>
               </div>
             )}
@@ -526,7 +507,7 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAllSheet((s) => !s)}
-                className="rounded-full bg-[#2E3033] px-4 py-1.5 text-xs font-semibold text-zinc-200"
+                className="rounded-full bg-[#F4F5F7] px-4 py-1.5 text-xs font-semibold text-[#111827]"
               >
                 {showAllSheet ? 'Show Less' : 'View All >'}
               </button>
@@ -538,17 +519,17 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
         <button
           type="button"
           onClick={() => setShowAllSheet(true)}
-          className="w-full rounded-2xl bg-[#222325] hover:bg-[#292B2E] p-4 flex items-center justify-between transition"
+          className="w-full rounded-2xl bg-white hover:bg-zinc-50 shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 flex items-center justify-between transition"
         >
           <div className="flex items-center gap-3 text-left">
-            <span className="w-10 h-10 rounded-full bg-[#E8F8F0] text-[#00B86B] flex items-center justify-center">
+            <span className="w-10 h-10 rounded-full bg-[#E7FBF2] text-[#00B875] flex items-center justify-center">
               <Users className="w-5 h-5" />
             </span>
             <div>
-              <p className="text-sm font-bold text-white">
+              <p className="text-sm font-bold text-[#111827]">
                 See who else is using OPay
               </p>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-500">
                 Send money to your contacts for free
               </p>
             </div>

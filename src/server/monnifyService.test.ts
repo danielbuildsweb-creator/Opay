@@ -6,6 +6,7 @@ import {
   MONNIFY_SANDBOX_BASE_URL,
   validateEnquiryInput,
 } from './monnifyService';
+import {mergeBankLogos, NIGERIAN_BANKS_LOGO_URL} from './bankLogos';
 
 test('validateEnquiryInput rejects non-10-digit account numbers and unsupported banks', () => {
   const shortRes = validateEnquiryInput('012345', '058');
@@ -196,4 +197,196 @@ test('validateBankAccount handles invalid account responses and network errors a
   assert.equal(netFailRes.ok, false);
   assert.equal(netFailRes.status, 502);
   assert.equal(netFailRes.code, 'MONNIFY_NETWORK_ERROR');
+});
+
+test('validateBankAccount detects wrong keys and handles expired token refresh or persistent 401', async () => {
+  const wrongKeyClient = createMonnifyClient({
+    apiKey: 'WRONG_KEY',
+    secretKey: 'WRONG_SECRET',
+    baseUrl: 'https://api.monnify.com',
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      assert.equal(String(input), 'https://api.monnify.com/api/v1/auth/login');
+      return new Response(
+        JSON.stringify({
+          requestSuccessful: false,
+          responseMessage: 'Invalid credentials',
+          responseCode: '99',
+        }),
+        {status: 401}
+      );
+    }) as typeof fetch,
+  });
+
+  const wrongRes = await wrongKeyClient.validateBankAccount('0123456789', '058');
+  assert.equal(wrongRes.ok, false);
+  assert.equal(wrongRes.status, 401);
+  assert.equal(wrongRes.code, 'MONNIFY_INVALID_CREDENTIALS');
+  assert.match(wrongRes.error ?? '', /Wrong Monnify API credentials/i);
+
+  let authCalls = 0;
+  let validateCalls = 0;
+  const expiredTokenClient = createMonnifyClient({
+    apiKey: 'MK_KEY',
+    secretKey: 'MK_SECRET',
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/auth/login')) {
+        authCalls += 1;
+        return new Response(
+          JSON.stringify({
+            requestSuccessful: true,
+            responseBody: {accessToken: `tok-${authCalls}`, expiresIn: 1800},
+          }),
+          {status: 200}
+        );
+      }
+      validateCalls += 1;
+      if (validateCalls === 1) {
+        return new Response(
+          JSON.stringify({requestSuccessful: false, responseMessage: 'Token expired'}),
+          {status: 401}
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          requestSuccessful: true,
+          responseBody: {
+            accountNumber: '0123456789',
+            accountName: 'JOHN DOE',
+            bankCode: '058',
+            bankName: 'GTBank',
+          },
+        }),
+        {status: 200}
+      );
+    }) as typeof fetch,
+  });
+
+  const refreshedRes = await expiredTokenClient.validateBankAccount('0123456789', '058');
+  assert.equal(refreshedRes.ok, true);
+  assert.equal(refreshedRes.data?.accountName, 'JOHN DOE');
+  assert.equal(authCalls, 2);
+  assert.equal(validateCalls, 2);
+});
+
+test('mergeBankLogos matches by bank code first, falls back to normalized name, and treats default-image.png as null', () => {
+  const merged = mergeBankLogos(
+    [
+      {code: '044', name: 'Access Bank'},
+      {code: '99958', name: 'Guaranty Trust Bank (GTBank)'},
+      {code: '030', name: 'Heritage Bank'},
+      {code: '50739', name: 'Goodnews Microfinance Bank'},
+    ],
+    [
+      {
+        code: '044',
+        name: 'Access Bank Nigeria',
+        logo: 'https://nigerianbanks.xyz/logo/access-bank.png',
+      },
+      {
+        code: '058',
+        name: 'Guaranty Trust Bank',
+        logo: 'https://nigerianbanks.xyz/logo/guaranty-trust-bank.png',
+      },
+      {
+        code: '50739',
+        name: 'Goodnews Microfinance Bank',
+        logo: 'https://nigerianbanks.xyz/logo/default-image.png',
+      },
+    ]
+  );
+
+  assert.equal(merged[0].logo, 'https://nigerianbanks.xyz/logo/access-bank.png');
+  assert.equal(
+    merged[1].logo,
+    'https://nigerianbanks.xyz/logo/guaranty-trust-bank.png'
+  );
+  assert.equal(merged[2].logo, null);
+  assert.equal(merged[3].logo, null);
+});
+
+test('getBanks merges logos from nigerianbanks.xyz and handles logo endpoint failure gracefully', async () => {
+  const client = createMonnifyClient({
+    apiKey: '',
+    secretKey: '',
+    logoFetchImpl: (async (input: RequestInfo | URL) => {
+      assert.equal(String(input), NIGERIAN_BANKS_LOGO_URL);
+      return new Response(
+        JSON.stringify([
+          {
+            code: '50515',
+            name: 'Moniepoint MFB',
+            logo: 'https://nigerianbanks.xyz/logo/moniepoint-mfb-ng.png',
+          },
+          {
+            code: '058',
+            name: 'Guaranty Trust Bank',
+            logo: 'https://nigerianbanks.xyz/logo/guaranty-trust-bank.png',
+          },
+        ]),
+        {status: 200, headers: {'Content-Type': 'application/json'}}
+      );
+    }) as typeof fetch,
+  });
+
+  const result = await client.getBanks();
+  assert.equal(result.ok, true);
+  assert.ok(Array.isArray(result.data) && result.data.length > 0);
+  const moniepoint = result.data.find((b) => b.code === '50515');
+  const heritage = result.data.find((b) => b.code === '030');
+  assert.equal(
+    moniepoint?.logo,
+    'https://nigerianbanks.xyz/logo/moniepoint-mfb-ng.png'
+  );
+  assert.equal(heritage?.logo, null);
+
+  const failingLogoClient = createMonnifyClient({
+    apiKey: '',
+    secretKey: '',
+    logoFetchImpl: (async () => {
+      throw new Error('Logo service unavailable');
+    }) as typeof fetch,
+  });
+
+  const fallbackRes = await failingLogoClient.getBanks();
+  assert.equal(fallbackRes.ok, true);
+  assert.ok(Array.isArray(fallbackRes.data) && fallbackRes.data.length > 0);
+  assert.equal(fallbackRes.data[0].logo, null);
+});
+
+test('validateBankAccount resolves real bank name from bank list when Monnify omits bankName', async () => {
+  const client = createMonnifyClient({
+    apiKey: 'MK_KEY',
+    secretKey: 'MK_SECRET',
+    fetchImpl: (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/auth/login')) {
+        return new Response(
+          JSON.stringify({
+            requestSuccessful: true,
+            responseBody: {accessToken: 'tok-opay', expiresIn: 1800},
+          }),
+          {status: 200}
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          requestSuccessful: true,
+          responseMessage: 'success',
+          responseCode: '0',
+          responseBody: {
+            accountNumber: '8114000099',
+            accountName: 'GLORY EDET EFFIONG',
+            bankCode: '999992',
+          },
+        }),
+        {status: 200}
+      );
+    }) as typeof fetch,
+  });
+
+  const result = await client.validateBankAccount('8114000099', '999992');
+  assert.equal(result.ok, true);
+  assert.equal(result.data?.accountName, 'GLORY EDET EFFIONG');
+  assert.equal(result.data?.bankName, 'OPay Digital Services (OPay)');
 });

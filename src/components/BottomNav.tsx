@@ -24,7 +24,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Primary Bottom Navigation"
-      className="sticky bottom-3 z-30 mx-3 mb-2 rounded-full bg-[#242628]/95 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.65)] px-1.5 py-1.5"
+      className="sticky bottom-0 z-30 w-full bg-white border-t border-zinc-100 px-2 pt-1.5 pb-2 shadow-[0_-2px_10px_rgba(0,0,0,0.03)]"
     >
       <div className="grid grid-cols-5 items-center">
         {items.map((item) => {
@@ -35,10 +35,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center py-1.5 rounded-full min-h-[48px] transition-colors ${
+              className={`relative flex flex-col items-center justify-center py-1 min-h-[48px] transition-colors ${
                 active
-                  ? 'bg-white/10 text-[#00D67D]'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'text-[#00B875]'
+                  : 'text-zinc-500 hover:text-zinc-800'
               }`}
             >
               {item.id === 'home' && (
@@ -53,7 +53,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     cx="12"
                     cy="12"
                     r="7.5"
-                    stroke={active ? '#00D67D' : 'currentColor'}
+                    stroke={active ? '#00B875' : 'currentColor'}
                     strokeWidth="2.8"
                   />
                   {active && (
@@ -71,35 +71,44 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               {item.id === 'rewards' && (
                 <Gem
                   className="w-[21px] h-[21px]"
-                  fill={active ? '#00D67D' : 'none'}
+                  strokeWidth={active ? 2.2 : 1.8}
+                  fill={active ? '#00B875' : 'none'}
+                  stroke={active ? '#00B875' : 'currentColor'}
                 />
               )}
               {item.id === 'wealth' && (
-                <LineChart className="w-[21px] h-[21px]" />
+                <LineChart
+                  className="w-[21px] h-[21px]"
+                  strokeWidth={active ? 2.4 : 1.8}
+                />
               )}
               {item.id === 'cards' && (
                 <CreditCard
                   className="w-[21px] h-[21px]"
-                  fill={active ? '#00D67D' : 'none'}
+                  strokeWidth={active ? 2.2 : 1.8}
+                  fill={active ? '#00B875' : 'none'}
+                  stroke={active ? '#00B875' : 'currentColor'}
                 />
               )}
               {item.id === 'me' && (
                 <div className="relative">
                   <Smile
                     className="w-[21px] h-[21px]"
-                    fill={active ? '#00D67D' : 'none'}
+                    strokeWidth={active ? 2.2 : 1.8}
+                    fill={active ? '#00B875' : 'none'}
+                    stroke={active ? '#00B875' : 'currentColor'}
                   />
                   {hasUnreadAlerts && (
                     <span
                       aria-hidden="true"
-                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500"
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"
                     />
                   )}
                 </div>
               )}
               <span
-                className={`text-[10px] mt-0.5 leading-none font-medium ${
-                  active ? 'text-[#00D67D]' : 'text-zinc-400'
+                className={`text-[11px] mt-1 leading-none font-semibold ${
+                  active ? 'text-[#00B875]' : 'text-zinc-500'
                 }`}
               >
                 {item.label}

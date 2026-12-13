@@ -182,28 +182,28 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
   }, [accountNumber, selectedBankCode, runEnquiry]);
 
   return (
-    <div className="grow shrink-0 bg-[#141516] text-white flex flex-col pb-8">
-      <header className="px-4 py-3 flex items-center justify-between border-b border-white/5 sticky top-0 bg-[#141516] z-20">
+    <div className="grow shrink-0 bg-[#F4F5F7] text-[#111827] flex flex-col pb-8">
+      <header className="px-4 py-3 flex items-center justify-between border-b border-zinc-100 sticky top-0 bg-white z-20">
         <button
           type="button"
           onClick={onBack}
           aria-label="Back"
-          className="p-2 -ml-2 rounded-full hover:bg-white/10"
+          className="p-2 -ml-2 rounded-full hover:bg-black/5"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
         <h1 className="text-base font-bold">Account Name Enquiry</h1>
-        <span className="rounded-full bg-[#153528] border border-[#00D67D]/30 px-2 py-0.5 text-[10px] font-bold text-[#00D67D]">
+        <span className="rounded-full bg-[#E7FBF2] border border-[#00B875]/30 px-2 py-0.5 text-[10px] font-bold text-[#008A54]">
           SANDBOX
         </span>
       </header>
 
       <div className="p-4 space-y-4">
-        <div className="rounded-2xl bg-[#153528]/60 border border-[#00D67D]/30 p-3.5 flex items-start gap-2.5">
-          <ShieldCheck className="w-4 h-4 text-[#00D67D] shrink-0 mt-0.5" />
-          <p className="text-xs text-emerald-100 leading-relaxed">
+        <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/25 p-3.5 flex items-start gap-2.5">
+          <ShieldCheck className="w-4 h-4 text-[#00B875] shrink-0 mt-0.5" />
+          <p className="text-xs text-[#0B5D3E] leading-relaxed">
             Live read-only bank account lookup powered by Monnify Sandbox API (
-            <code className="text-[11px] text-[#00D67D]">
+            <code className="text-[11px] text-[#008A54] font-semibold">
               /api/v2/disbursements/account/validate
             </code>
             ). No transfers or payouts are initiated.
@@ -211,12 +211,12 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
         </div>
 
         {/* Bank Selection & 10-Digit Account Input */}
-        <div className="rounded-2xl bg-[#222325] p-4 space-y-4">
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="monnify-bank-trigger"
-                className="text-xs font-semibold text-zinc-300"
+                className="text-xs font-semibold text-zinc-600"
               >
                 Select Bank (Monnify Bank Code)
               </label>
@@ -233,17 +233,17 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
               id="monnify-bank-trigger"
               type="button"
               onClick={() => setShowBankPicker(true)}
-              className="w-full h-12 rounded-xl bg-[#2B2D30] hover:bg-[#323438] border border-white/10 px-3.5 flex items-center justify-between gap-2 text-left transition"
+              className="w-full h-12 rounded-xl bg-[#F4F5F7] hover:bg-zinc-200/60 border border-zinc-200 px-3.5 flex items-center justify-between gap-2 text-left transition"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-full bg-[#153528] text-[#00D67D] flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-full bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
                   <Building2 className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white truncate">
+                  <p className="text-sm font-semibold text-[#111827] truncate">
                     {selectedBank?.name}
                   </p>
-                  <p className="text-[11px] text-zinc-400 tabular-nums">
+                  <p className="text-[11px] text-zinc-500 tabular-nums">
                     Bank Code: {selectedBank?.code}
                   </p>
                 </div>
@@ -256,7 +256,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="monnify-account-number"
-                className="text-xs font-semibold text-zinc-300"
+                className="text-xs font-semibold text-zinc-600"
               >
                 10-Digit Account Number
               </label>
@@ -265,7 +265,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl bg-[#2B2D30] border border-white/10 focus-within:border-[#00D67D] px-3.5 h-12 transition">
+            <div className="flex items-center gap-2 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus-within:border-[#00B875] px-3.5 h-12 transition">
               <input
                 id="monnify-account-number"
                 type="text"
@@ -277,14 +277,14 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                   setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))
                 }
                 placeholder="Enter 10-digit account number"
-                className="w-full bg-transparent text-sm font-bold text-white placeholder:text-zinc-500 placeholder:font-normal outline-none tabular-nums tracking-wider"
+                className="w-full bg-transparent text-sm font-bold text-[#111827] placeholder:text-zinc-400 placeholder:font-normal outline-none tabular-nums tracking-wider"
               />
               {accountNumber && (
                 <button
                   type="button"
                   onClick={() => setAccountNumber('')}
                   aria-label="Clear Monnify account number"
-                  className="w-5 h-5 rounded-full bg-zinc-600 hover:bg-zinc-500 text-white flex items-center justify-center shrink-0"
+                  className="w-5 h-5 rounded-full bg-zinc-300 hover:bg-zinc-400 text-white flex items-center justify-center shrink-0"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -292,7 +292,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
             </div>
 
             {accountNumber.length > 0 && accountNumber.length < 10 && (
-              <p className="mt-1.5 text-[11px] text-zinc-400">
+              <p className="mt-1.5 text-[11px] text-zinc-500">
                 Enter {10 - accountNumber.length} more{' '}
                 {10 - accountNumber.length === 1 ? 'digit' : 'digits'} to verify
                 automatically.
@@ -304,7 +304,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
             type="button"
             disabled={accountNumber.length !== 10 || loading}
             onClick={() => void runEnquiry(accountNumber, selectedBankCode)}
-            className="w-full h-11 rounded-full bg-[#00D67D] disabled:bg-[#144B35] disabled:text-zinc-400 text-[#0B1711] font-extrabold text-sm flex items-center justify-center gap-2 transition"
+            className="w-full h-11 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-extrabold text-sm flex items-center justify-center gap-2 transition"
           >
             {loading ? (
               <>
@@ -325,56 +325,56 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-2xl bg-[#222325] border border-[#00D67D]/30 p-4 flex items-center gap-3"
+            className="rounded-2xl bg-white border border-[#00B875]/30 p-4 flex items-center gap-3 shadow-xs"
           >
-            <Loader2 className="w-5 h-5 text-[#00D67D] animate-spin shrink-0" />
+            <Loader2 className="w-5 h-5 text-[#00B875] animate-spin shrink-0" />
             <div>
-              <p className="text-xs font-bold text-white">
+              <p className="text-xs font-bold text-[#111827]">
                 Querying Monnify Sandbox...
               </p>
-              <p className="text-[11px] text-zinc-400 mt-0.5 tabular-nums">
+              <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
                 Validating {accountNumber} with bank code {selectedBankCode}
               </p>
             </div>
           </div>
         )}
 
-        {/* Verified Account Details (Only shown on genuine Monnify success) */}
+        {/* Verified Account Details */}
         {!loading && verifiedAccount && (
           <div
             role="region"
             aria-label="Verified Monnify Account Details"
-            className="rounded-2xl bg-[#153528] border border-[#00D67D]/45 p-4 space-y-3"
+            className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/40 p-4 space-y-3"
           >
-            <div className="flex items-center gap-2 text-[#00D67D]">
+            <div className="flex items-center gap-2 text-[#008A54]">
               <CheckCircle2 className="w-5 h-5 shrink-0" />
               <span className="text-xs font-extrabold uppercase tracking-wider">
                 Account Verified (Monnify Sandbox)
               </span>
             </div>
 
-            <div className="rounded-xl bg-[#12271F] p-3.5 space-y-2.5 text-xs">
+            <div className="rounded-xl bg-white p-3.5 space-y-2.5 text-xs">
               <div className="flex items-start justify-between gap-3">
-                <span className="text-zinc-400">Account Name</span>
-                <span className="font-extrabold text-white text-right">
+                <span className="text-zinc-500">Account Name</span>
+                <span className="font-extrabold text-[#111827] text-right">
                   {verifiedAccount.accountName}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-400">Account Number</span>
-                <span className="font-bold text-zinc-100 tabular-nums">
+                <span className="text-zinc-500">Account Number</span>
+                <span className="font-bold text-[#111827] tabular-nums">
                   {verifiedAccount.accountNumber}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-400">Bank Name</span>
-                <span className="font-bold text-zinc-100 text-right">
+                <span className="text-zinc-500">Bank Name</span>
+                <span className="font-bold text-[#111827] text-right">
                   {verifiedAccount.bankName}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-zinc-400">Bank Code</span>
-                <span className="font-mono font-bold text-[#00D67D]">
+                <span className="text-zinc-500">Bank Code</span>
+                <span className="font-mono font-bold text-[#00B875]">
                   {verifiedAccount.bankCode}
                 </span>
               </div>
@@ -382,18 +382,18 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           </div>
         )}
 
-        {/* Explicit Error Banner (Invalid account, unsupported bank, API failure, missing credentials, network error) */}
+        {/* Explicit Error Banner */}
         {!loading && errorInfo && (
           <div
             role="alert"
-            className="rounded-2xl bg-rose-500/15 border border-rose-500/35 p-4 flex items-start gap-3"
+            className="rounded-2xl bg-rose-50 border border-rose-200 p-4 flex items-start gap-3"
           >
-            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-rose-300">
+              <p className="text-xs font-extrabold text-rose-700">
                 Verification Failed ({errorInfo.code})
               </p>
-              <p className="mt-1 text-xs text-rose-100/90 leading-relaxed">
+              <p className="mt-1 text-xs text-rose-600 leading-relaxed">
                 {errorInfo.message}
               </p>
             </div>
@@ -407,22 +407,22 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Select Monnify Bank"
-          className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center"
         >
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[#222325] p-5 text-white max-h-[80vh] flex flex-col">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 text-[#111827] max-h-[80vh] flex flex-col shadow-2xl">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-bold">Select Supported Bank</h2>
               <button
                 type="button"
                 aria-label="Close bank selector"
                 onClick={() => setShowBankPicker(false)}
-                className="p-1.5 rounded-full hover:bg-white/10"
+                className="p-1.5 rounded-full hover:bg-zinc-100"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl bg-[#2C2E31] px-3 h-10 mb-3">
+            <div className="flex items-center gap-2 rounded-xl bg-[#F4F5F7] px-3 h-10 mb-3">
               <Search className="w-4 h-4 text-zinc-400 shrink-0" />
               <input
                 type="text"
@@ -430,13 +430,13 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                 onChange={(e) => setBankSearch(e.target.value)}
                 placeholder="Search bank name or code..."
                 aria-label="Search Monnify banks"
-                className="w-full bg-transparent text-sm text-white outline-none"
+                className="w-full bg-transparent text-sm text-[#111827] outline-none"
               />
             </div>
 
-            <div className="overflow-y-auto divide-y divide-white/5">
+            <div className="overflow-y-auto divide-y divide-zinc-100">
               {filteredBanks.length === 0 ? (
-                <p className="py-6 text-center text-xs text-zinc-400">
+                <p className="py-6 text-center text-xs text-zinc-500">
                   No matching supported banks found.
                 </p>
               ) : (
@@ -449,8 +449,8 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                       setShowBankPicker(false);
                       setBankSearch('');
                     }}
-                    className={`w-full py-3 px-2 flex items-center justify-between text-left hover:bg-white/5 transition ${
-                      bank.code === selectedBankCode ? 'text-[#00D67D]' : 'text-white'
+                    className={`w-full py-3 px-2 flex items-center justify-between text-left hover:bg-zinc-50 transition ${
+                      bank.code === selectedBankCode ? 'text-[#00B875]' : 'text-[#111827]'
                     }`}
                   >
                     <span className="text-sm font-semibold truncate pr-3">

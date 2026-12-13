@@ -24,6 +24,7 @@ export interface PendingPaymentReview {
   recipientName: string;
   recipientAccount: string;
   recipientBank: string;
+  recipientBankLogo?: string | null;
   amount: number;
   fee: number;
   vat: number;
@@ -100,7 +101,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
   if (step === 'result' && completedTx) {
     const isSuccess = completedTx.status === 'Successful';
     return (
-      <div className="fixed inset-0 z-50 bg-[#141516] flex flex-col overflow-y-auto">
+      <div className="fixed inset-0 z-50 bg-[#F4F5F7] text-[#111827] flex flex-col overflow-y-auto">
         <div className="max-w-md w-full mx-auto flex-1 flex flex-col px-4 pt-4 pb-8">
           <div className="flex items-center justify-end">
             <button
@@ -109,7 +110,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
                 setConnectionSaved(false);
                 onClose();
               }}
-              className="text-sm font-semibold text-[#00D67D] min-h-[40px] px-3 rounded-lg hover:bg-white/5"
+              className="text-sm font-semibold text-[#00B875] min-h-[40px] px-3 rounded-lg hover:bg-black/5"
             >
               Done
             </button>
@@ -118,34 +119,38 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
           <div className="flex flex-col items-center text-center mt-2">
             <div
               className={`w-14 h-14 rounded-full flex items-center justify-center ${
-                isSuccess ? 'bg-[#00D67D]' : 'bg-rose-500'
+                isSuccess ? 'bg-[#00B875]' : 'bg-rose-500'
               }`}
             >
               {isSuccess ? (
-                <Check className="w-8 h-8 text-[#111814] stroke-[3]" />
+                <Check className="w-8 h-8 text-white stroke-[3]" />
               ) : (
                 <X className="w-8 h-8 text-white stroke-[3]" />
               )}
             </div>
-            <h2 className="mt-4 text-lg font-semibold text-white">
+            <h2 className="mt-4 text-lg font-bold text-[#111827]">
               {isSuccess
                 ? completedTx.category === 'Transfer'
                   ? 'Transfer successful'
                   : `${completedTx.category} successful`
                 : 'Transaction failed'}
             </h2>
-            <p className="mt-1.5 text-3xl font-extrabold text-white tabular-nums">
+            <p className="mt-1.5 text-3xl font-extrabold text-[#111827] tabular-nums">
               {completedTx.amount.toLocaleString('en-NG', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}
             </p>
-            <p className="mt-1 text-[11px] font-medium text-amber-300/90">
-              Educational Simulation · No real funds moved
+            <p
+              className={`mt-1 text-xs font-semibold ${
+                isSuccess ? 'text-[#00B875]' : 'text-rose-500'
+              }`}
+            >
+              {isSuccess ? 'Successful' : completedTx.status}
             </p>
           </div>
 
-          <div className="mt-5 rounded-xl bg-[#222325] px-4 py-3 text-center text-xs text-zinc-300 leading-relaxed">
+          <div className="mt-5 rounded-xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-4 py-3 text-center text-xs text-zinc-600 leading-relaxed">
             {isSuccess
               ? completedTx.token
                 ? `Meter Token: ${completedTx.token}`
@@ -157,12 +162,12 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
             <button
               type="button"
               onClick={() => onShareReceipt(completedTx)}
-              className="flex items-center gap-3 rounded-xl bg-[#222325] hover:bg-[#2A2C2E] px-3.5 py-3 text-left transition min-h-[54px]"
+              className="flex items-center gap-3 rounded-xl bg-white hover:bg-zinc-50 shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-3.5 py-3 text-left transition min-h-[54px]"
             >
-              <span className="w-8 h-8 rounded-lg bg-white text-[#00B86B] flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-lg bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
                 <Share2 className="w-4 h-4" />
               </span>
-              <span className="text-xs font-semibold text-zinc-100">
+              <span className="text-xs font-semibold text-[#111827]">
                 Share Receipt
               </span>
             </button>
@@ -170,12 +175,12 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
             <button
               type="button"
               onClick={onAddMoney}
-              className="flex items-center gap-3 rounded-xl bg-[#222325] hover:bg-[#2A2C2E] px-3.5 py-3 text-left transition min-h-[54px]"
+              className="flex items-center gap-3 rounded-xl bg-white hover:bg-zinc-50 shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-3.5 py-3 text-left transition min-h-[54px]"
             >
-              <span className="w-8 h-8 rounded-lg bg-white text-[#00B86B] flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-lg bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
                 <Plus className="w-4 h-4 stroke-[2.5]" />
               </span>
-              <span className="text-xs font-semibold text-zinc-100">
+              <span className="text-xs font-semibold text-[#111827]">
                 Add Money
               </span>
             </button>
@@ -186,16 +191,16 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
                 onAddConnection(completedTx);
                 setConnectionSaved(true);
               }}
-              className="flex items-center gap-3 rounded-xl bg-[#222325] hover:bg-[#2A2C2E] px-3.5 py-3 text-left transition min-h-[54px]"
+              className="flex items-center gap-3 rounded-xl bg-white hover:bg-zinc-50 shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-3.5 py-3 text-left transition min-h-[54px]"
             >
-              <span className="w-8 h-8 rounded-lg bg-white text-[#00B86B] flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-lg bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
                 {connectionSaved ? (
                   <CheckCircle2 className="w-4 h-4" />
                 ) : (
                   <UserPlus className="w-4 h-4" />
                 )}
               </span>
-              <span className="text-xs font-semibold text-zinc-100">
+              <span className="text-xs font-semibold text-[#111827]">
                 {connectionSaved ? 'Saved Favourite' : 'Add to Connections'}
               </span>
             </button>
@@ -203,19 +208,19 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
             <button
               type="button"
               onClick={() => onViewDetails(completedTx)}
-              className="flex items-center gap-3 rounded-xl bg-[#222325] hover:bg-[#2A2C2E] px-3.5 py-3 text-left transition min-h-[54px]"
+              className="flex items-center gap-3 rounded-xl bg-white hover:bg-zinc-50 shadow-[0_1px_4px_rgba(0,0,0,0.04)] px-3.5 py-3 text-left transition min-h-[54px]"
             >
-              <span className="w-8 h-8 rounded-lg bg-white text-[#00B86B] flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-lg bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </span>
-              <span className="text-xs font-semibold text-zinc-100">
+              <span className="text-xs font-semibold text-[#111827]">
                 View Details
               </span>
             </button>
           </div>
 
-          <div className="mt-5 rounded-2xl bg-[#222325] p-4">
-            <h3 className="text-sm font-bold text-white mb-3">
+          <div className="mt-5 rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4">
+            <h3 className="text-sm font-bold text-[#111827] mb-3">
               Special Bonus For You
             </h3>
             <div className="space-y-3.5">
@@ -250,20 +255,20 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
                   className="flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#F4F6F8] flex items-center justify-center shrink-0">
                       {b.icon}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white truncate">
+                      <p className="text-sm font-semibold text-[#111827] truncate">
                         {b.title}
                       </p>
-                      <p className="text-xs text-zinc-400 truncate">{b.sub}</p>
+                      <p className="text-xs text-zinc-500 truncate">{b.sub}</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => onQuickAction(b.route)}
-                    className="rounded-full bg-[#00D67D] px-5 py-1.5 text-xs font-extrabold text-[#0F1713] shrink-0 min-h-[34px]"
+                    className="rounded-full bg-[#00B875] px-5 py-1.5 text-xs font-extrabold text-white shrink-0 min-h-[34px]"
                   >
                     GO
                   </button>
@@ -278,47 +283,47 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center"
       role="dialog"
       aria-modal="true"
     >
       {step === 'reminder' && (
-        <div className="w-full max-w-md bg-[#202224] rounded-t-3xl sm:rounded-3xl p-5 text-white shadow-2xl border-t border-white/10">
+        <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 text-[#111827] shadow-2xl">
           <h3 className="text-center text-lg font-bold">Reminder</h3>
-          <p className="mt-2.5 text-center text-xs text-zinc-300 leading-relaxed">
+          <p className="mt-2.5 text-center text-xs text-zinc-500 leading-relaxed">
             Double check the transfer details before you proceed. Please note
             that successful transfers cannot be reversed.
           </p>
 
-          <div className="mt-4 rounded-2xl bg-[#292B2E] p-4 space-y-3 text-sm">
-            <h4 className="font-bold text-white text-sm">Transaction Details</h4>
+          <div className="mt-4 rounded-2xl bg-[#F4F6F8] p-4 space-y-3 text-sm">
+            <h4 className="font-bold text-[#111827] text-sm">Transaction Details</h4>
             <div className="flex items-start justify-between gap-3">
-              <span className="text-zinc-400">Name</span>
-              <span className="font-semibold text-right text-white">
+              <span className="text-zinc-500">Name</span>
+              <span className="font-semibold text-right text-[#111827]">
                 {review.recipientName}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-zinc-400">Account No.</span>
-              <span className="font-semibold tabular-nums text-white">
+              <span className="text-zinc-500">Account No.</span>
+              <span className="font-semibold tabular-nums text-[#111827]">
                 {review.recipientAccount}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-zinc-400">Bank</span>
-              <span className="font-semibold text-white">
+              <span className="text-zinc-500">Bank</span>
+              <span className="font-semibold text-[#111827]">
                 {review.recipientBank}
               </span>
             </div>
             <div className="flex items-end justify-between gap-3">
-              <span className="text-zinc-400">Amount</span>
+              <span className="text-zinc-500">Amount</span>
               <div className="text-right">
                 {magnitude && (
-                  <span className="inline-block text-[10px] font-semibold bg-zinc-600/70 text-zinc-200 px-2 py-0.5 rounded mb-1">
+                  <span className="inline-block text-[10px] font-semibold bg-[#E7FBF2] text-[#008A54] px-2 py-0.5 rounded mb-1">
                     {magnitude}
                   </span>
                 )}
-                <div className="text-base font-extrabold tabular-nums text-white">
+                <div className="text-base font-extrabold tabular-nums text-[#111827]">
                   {formatNaira(review.amount)}
                 </div>
               </div>
@@ -329,14 +334,14 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="h-12 rounded-full bg-[#153528] text-[#00D67D] font-bold text-sm hover:bg-[#194030] transition"
+              className="h-12 rounded-full bg-[#E7FBF2] text-[#00B875] font-bold text-sm hover:bg-[#D5F5E7] transition"
             >
               Recheck
             </button>
             <button
               type="button"
               onClick={onContinueFromReminder}
-              className="h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-bold text-sm hover:brightness-105 transition"
+              className="h-12 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 transition"
             >
               Continue
             </button>
@@ -345,113 +350,118 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
       )}
 
       {step === 'confirm' && (
-        <div className="w-full max-w-md bg-[#202224] rounded-t-3xl sm:rounded-3xl p-5 text-white shadow-2xl border-t border-white/10">
+        <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 text-[#111827] shadow-2xl">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={onClose}
               aria-label="Close payment sheet"
-              className="p-2 -ml-2 rounded-full text-zinc-300 hover:bg-white/10"
+              className="p-2 -ml-2 rounded-full text-zinc-500 hover:bg-zinc-100"
             >
               <X className="w-5 h-5" />
             </button>
             <button
               type="button"
               onClick={onProceedToPin}
-              className="text-xs font-semibold text-[#00D67D] hover:underline"
+              className="text-xs font-semibold text-[#00B875] hover:underline"
             >
               Use Payment PIN
             </button>
           </div>
 
           <div className="text-center mt-1 mb-4">
-            <div className="text-3xl font-extrabold tabular-nums">
+            <div className="text-3xl font-extrabold tabular-nums text-[#111827]">
               {formatNaira(netDebit)}
             </div>
             {review.discount ? (
-              <p className="text-xs text-[#00D67D] mt-0.5">
+              <p className="text-xs text-[#00B875] mt-0.5 font-semibold">
                 Voucher applied: -{formatNaira(review.discount)}
               </p>
             ) : null}
           </div>
 
-          <div className="rounded-2xl bg-[#2A2C2F] p-4 space-y-2.5 text-sm">
+          <div className="rounded-2xl bg-[#F4F6F8] p-4 space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-400">Bank / Provider</span>
-              <div className="flex items-center gap-2 font-semibold">
-                <BankAvatarBadge bankName={review.recipientBank} size={20} />
-                <span>{review.recipientBank}</span>
+              <span className="text-zinc-500">Bank / Provider</span>
+              <div className="flex items-center gap-2 font-semibold text-[#111827] min-w-0">
+                <BankAvatarBadge
+                  bankName={review.recipientBank}
+                  logo={review.recipientBankLogo}
+                  singleLetterFallback={Boolean(review.recipientBankLogo)}
+                  size={20}
+                />
+                <span className="truncate">{review.recipientBank}</span>
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-400">Account / ID</span>
-              <span className="font-semibold tabular-nums">
+              <span className="text-zinc-500">Account / ID</span>
+              <span className="font-semibold tabular-nums text-[#111827]">
                 {review.recipientAccount}
               </span>
             </div>
             <div className="flex items-start justify-between gap-2">
-              <span className="text-zinc-400">Name</span>
-              <span className="font-semibold text-right max-w-[65%]">
+              <span className="text-zinc-500">Name</span>
+              <span className="font-semibold text-right max-w-[65%] text-[#111827]">
                 {review.recipientName}
               </span>
             </div>
             {review.packageName && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-zinc-400">Package</span>
-                <span className="font-semibold text-right">
+                <span className="text-zinc-500">Package</span>
+                <span className="font-semibold text-right text-[#111827]">
                   {review.packageName}
                 </span>
               </div>
             )}
             <div className="flex items-end justify-between gap-2">
-              <span className="text-zinc-400">Amount</span>
+              <span className="text-zinc-500">Amount</span>
               <div className="text-right">
                 {magnitude && (
-                  <span className="inline-block text-[10px] font-semibold bg-[#114232] text-[#00D67D] px-2 py-0.5 rounded mb-1">
+                  <span className="inline-block text-[10px] font-semibold bg-[#E7FBF2] text-[#008A54] px-2 py-0.5 rounded mb-1">
                     {magnitude}
                   </span>
                 )}
-                <div className="font-bold tabular-nums">
+                <div className="font-bold tabular-nums text-[#111827]">
                   {formatNaira(review.amount)}
                 </div>
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-400">Fee &amp; VAT</span>
-              <span className="font-semibold tabular-nums">
+              <span className="text-zinc-500">Fee &amp; VAT</span>
+              <span className="font-semibold tabular-nums text-[#111827]">
                 {formatNaira(review.fee + review.vat)}
               </span>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-xs text-zinc-300 px-1">
-            <span className="font-semibold text-white">Payment Method</span>
+          <div className="mt-4 flex items-center justify-between text-xs text-zinc-600 px-1">
+            <span className="font-semibold text-[#111827]">Payment Method</span>
             <span className="text-zinc-400">All &gt;</span>
           </div>
 
-          <div className="mt-2 rounded-2xl bg-[#2A2C2F] p-3.5 space-y-2 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-dashed border-white/10">
+          <div className="mt-2 rounded-2xl bg-[#F4F6F8] p-3.5 space-y-2 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-dashed border-zinc-200">
               <div className="flex items-center gap-2">
                 <OPayMark size={20} />
-                <span className="font-semibold text-white text-sm">
+                <span className="font-semibold text-[#111827] text-sm">
                   Available Balance ({formatNaira(available)})
                 </span>
               </div>
-              <span className="w-5 h-5 rounded-full bg-[#00D67D] text-[#0F1713] flex items-center justify-center">
+              <span className="w-5 h-5 rounded-full bg-[#00B875] text-white flex items-center justify-center">
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
               </span>
             </div>
-            <div className="flex items-center justify-between text-zinc-400">
+            <div className="flex items-center justify-between text-zinc-500">
               <span>Wallet ({formatNaira(userState.balances.wallet)})</span>
               {userState.balances.wallet > 0 && (
-                <span className="tabular-nums text-zinc-200">
+                <span className="tabular-nums text-[#111827] font-semibold">
                   -{formatNaira(Math.min(userState.balances.wallet, netDebit))}
                 </span>
               )}
             </div>
-            <div className="flex items-center justify-between text-zinc-300">
+            <div className="flex items-center justify-between text-zinc-600">
               <span>OWealth ({formatNaira(userState.balances.owealth)})</span>
-              <span className="tabular-nums font-semibold">
+              <span className="tabular-nums font-semibold text-[#111827]">
                 -
                 {formatNaira(
                   Math.max(0, netDebit - userState.balances.wallet)
@@ -461,10 +471,10 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
           </div>
 
           {netDebit > available && (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                Insufficient demonstration balance. Tap Add Money or lower amount.
+                Insufficient balance. Tap Add Money or lower amount.
               </span>
             </div>
           )}
@@ -473,7 +483,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
             type="button"
             disabled={netDebit > available}
             onClick={onProceedToPin}
-            className="mt-4 w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm hover:brightness-105 active:scale-[0.99] transition"
+            className="mt-4 w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-extrabold text-sm hover:brightness-105 active:scale-[0.99] transition"
           >
             Pay
           </button>
@@ -481,7 +491,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
       )}
 
       {step === 'pin' && (
-        <div className="w-full max-w-md bg-[#202224] rounded-t-3xl sm:rounded-3xl overflow-hidden text-white shadow-2xl border-t border-white/10">
+        <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden text-[#111827] shadow-2xl">
           <div className="p-5 pb-4">
             <div className="relative flex items-center justify-center">
               <button
@@ -491,7 +501,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
                   onClose();
                 }}
                 aria-label="Close PIN prompt"
-                className="absolute left-0 p-2 rounded-full text-zinc-300 hover:bg-white/10"
+                className="absolute left-0 p-2 rounded-full text-zinc-500 hover:bg-zinc-100"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -505,25 +515,25 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
                 return (
                   <div
                     key={idx}
-                    className={`w-13 h-13 rounded-xl bg-[#2E3033] flex items-center justify-center text-xl font-bold transition ${
+                    className={`w-13 h-13 rounded-xl bg-[#F4F6F8] flex items-center justify-center text-xl font-bold transition ${
                       active
-                        ? 'border-2 border-[#00D67D]'
-                        : 'border border-white/10'
+                        ? 'border-2 border-[#00B875]'
+                        : 'border border-zinc-200'
                     }`}
                   >
-                    {filled ? '●' : active ? <span className="w-0.5 h-6 bg-[#00D67D] animate-pulse" /> : ''}
+                    {filled ? '●' : active ? <span className="w-0.5 h-6 bg-[#00B875] animate-pulse" /> : ''}
                   </div>
                 );
               })}
             </div>
 
             {pinError ? (
-              <p className="mt-3 text-center text-xs font-medium text-rose-400">
+              <p className="mt-3 text-center text-xs font-medium text-rose-600">
                 {pinError}
               </p>
             ) : (
-              <p className="mt-3 text-center text-[11px] text-zinc-400">
-                Demo Payment PIN: <strong className="text-zinc-200">{userState.profile.pin4}</strong>
+              <p className="mt-3 text-center text-[11px] text-zinc-500">
+                Demo Payment PIN: <strong className="text-[#111827]">{userState.profile.pin4}</strong>
               </p>
             )}
 
@@ -531,7 +541,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
               <button
                 type="button"
                 onClick={onForgotPin}
-                className="text-xs font-semibold text-[#00D67D] hover:underline"
+                className="text-xs font-semibold text-[#00B875] hover:underline"
               >
                 Forgot Payment PIN?
               </button>
@@ -547,14 +557,46 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
       )}
 
       {step === 'processing' && (
-        <div className="w-full max-w-xs rounded-3xl bg-[#222325] p-8 flex flex-col items-center justify-center text-center shadow-2xl border border-white/10 mb-auto mt-auto">
-          <div className="w-12 h-12 rounded-full border-4 border-[#00D67D]/25 border-t-[#00D67D] animate-spin" />
-          <p className="mt-4 text-sm font-semibold text-white">
-            Processing Simulated Payment...
-          </p>
-          <p className="mt-1 text-xs text-zinc-400">
-            Validating locally with IndexedDB
-          </p>
+        <div
+          role="status"
+          aria-label="Loading"
+          className="opay-loader-card w-28 h-28 rounded-[28px] bg-white/95 dark:bg-[#171B21]/95 backdrop-blur-md flex items-center justify-center shadow-[0_18px_48px_rgba(0,0,0,0.16)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.6)] border border-zinc-200/80 dark:border-[#272D38] my-auto"
+        >
+          <div className="relative w-[68px] h-[68px] flex items-center justify-center">
+            {/* Soft ambient pulse halo */}
+            <div className="opay-loader-pulse absolute inset-0 rounded-full bg-[#00B875]/12 dark:bg-[#00B875]/20" />
+
+            {/* Smooth animated loading ring */}
+            <svg
+              viewBox="0 0 68 68"
+              className="opay-loader-spin absolute inset-0 w-full h-full"
+              aria-hidden="true"
+            >
+              <circle
+                cx="34"
+                cy="34"
+                r="28"
+                fill="none"
+                strokeWidth="3.5"
+                className="stroke-emerald-500/15 dark:stroke-white/10"
+              />
+              <circle
+                cx="34"
+                cy="34"
+                r="28"
+                fill="none"
+                stroke="#00B875"
+                strokeWidth="3.75"
+                strokeLinecap="round"
+                className="opay-loader-dash"
+              />
+            </svg>
+
+            {/* Centered OPay logo */}
+            <div className="opay-loader-logo relative z-10 w-11 h-11 rounded-full bg-[#F4FBF8] dark:bg-[#1E242E] flex items-center justify-center shadow-xs">
+              <OPayMark size={26} />
+            </div>
+          </div>
         </div>
       )}
     </div>

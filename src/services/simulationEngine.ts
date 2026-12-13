@@ -97,7 +97,7 @@ export function lookupDemonstrationAccount(
     found: false,
     accountNumber: digits,
     bankName,
-    error: `Account enquiry failed: No matching demonstration account found at ${bankName}. Try a saved beneficiary or known demo account.`,
+    error: `Account enquiry failed: No matching account found at ${bankName}. Try a saved beneficiary or valid account number.`,
   };
 }
 
@@ -191,6 +191,7 @@ export interface ExecuteDebitInput {
   recipientName: string;
   recipientAccount: string;
   recipientBank: string;
+  recipientBankLogo?: string | null;
   remark?: string;
   packageName?: string;
   simulateFailure?: boolean;
@@ -252,7 +253,7 @@ export function executeSimulatedDebit(
   if (totalCharge > available) {
     return {
       ok: false,
-      error: `Insufficient demonstration balance. Available: ₦${available.toFixed(2)}, Required: ₦${totalCharge.toFixed(2)}.`,
+      error: `Insufficient balance. Available: ₦${available.toFixed(2)}, Required: ₦${totalCharge.toFixed(2)}.`,
       nextState: state,
     };
   }
@@ -288,17 +289,18 @@ export function executeSimulatedDebit(
       recipientName: input.recipientName,
       recipientAccount: input.recipientAccount,
       recipientBank: input.recipientBank,
+      recipientBankLogo: input.recipientBankLogo ?? null,
       paymentMethod: 'OWealth',
       remark: input.remark,
       packageName: input.packageName,
-      failureReason: 'Simulated bank network timeout. No funds were deducted.',
+      failureReason: 'Bank network timeout. No funds were deducted.',
     };
 
     const failNotif: AppNotification = {
       id: `notif-${Date.now()}`,
       category: 'Transaction',
       title: 'Transaction Failed',
-      body: `Your simulated ${input.category.toLowerCase()} of ₦${input.amount.toFixed(2)} to ${input.recipientName} failed. Balance unchanged.`,
+      body: `Your ${input.category.toLowerCase()} of ₦${input.amount.toFixed(2)} to ${input.recipientName} failed. Balance unchanged.`,
       createdAt: nowIso,
       read: false,
       transactionId: failedTx.id,
@@ -360,6 +362,7 @@ export function executeSimulatedDebit(
     recipientName: input.recipientName,
     recipientAccount: input.recipientAccount,
     recipientBank: input.recipientBank,
+    recipientBankLogo: input.recipientBankLogo ?? null,
     paymentMethod: paymentMethodUsed,
     remark: input.remark,
     token,

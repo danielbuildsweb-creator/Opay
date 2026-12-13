@@ -59,29 +59,29 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   const summary = useMemo(() => summarizeTransactions(filtered), [filtered]);
 
   return (
-    <div className="min-h-full bg-[#141516] text-white pb-8">
-      <header className="px-4 py-3 flex items-center justify-between">
+    <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
+      <header className="px-4 py-3 flex items-center justify-between bg-white border-b border-zinc-100 sticky top-0 z-20">
         <button
           type="button"
           onClick={onBack}
           aria-label="Back"
-          className="p-2 -ml-2 rounded-full hover:bg-white/10"
+          className="p-2 -ml-2 rounded-full hover:bg-zinc-100 text-[#111827]"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-base font-bold">Transactions</h1>
+        <h1 className="text-base font-bold text-[#111827]">Transactions</h1>
         <button
           type="button"
           onClick={() => downloadTransactionsCsv(filtered)}
-          className="text-sm font-semibold text-[#00D67D] hover:underline"
+          className="text-sm font-semibold text-[#00A86B] hover:underline"
         >
           Download
         </button>
       </header>
 
-      <div className="px-3.5 space-y-3">
+      <div className="px-3.5 pt-3 space-y-3">
         {/* Search & Dropdown Filters */}
-        <div className="flex items-center gap-2 rounded-xl bg-[#222325] px-3 h-10">
+        <div className="flex items-center gap-2 rounded-xl bg-white border border-zinc-200 px-3 h-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <Search className="w-4 h-4 text-zinc-400 shrink-0" />
           <input
             type="text"
@@ -89,14 +89,14 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search recipient, reference, or title..."
             aria-label="Search transactions"
-            className="w-full bg-transparent text-xs text-white placeholder:text-zinc-500 outline-none"
+            className="w-full bg-transparent text-xs text-[#111827] placeholder:text-zinc-400 outline-none"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
               aria-label="Clear search"
-              className="text-zinc-400"
+              className="text-zinc-400 hover:text-zinc-600"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -110,7 +110,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             onChange={(e) =>
               setCategory(e.target.value as 'All' | TransactionCategory)
             }
-            className="h-10 rounded-xl bg-[#222325] px-3 text-xs font-medium text-zinc-200 outline-none border border-white/5"
+            className="h-10 rounded-xl bg-white px-3 text-xs font-medium text-[#111827] outline-none border border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
           >
             <option value="All">All Categories</option>
             <option value="Transfer">Transfer</option>
@@ -130,7 +130,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             onChange={(e) =>
               setStatus(e.target.value as 'All' | TransactionStatus)
             }
-            className="h-10 rounded-xl bg-[#222325] px-3 text-xs font-medium text-zinc-200 outline-none border border-white/5"
+            className="h-10 rounded-xl bg-white px-3 text-xs font-medium text-[#111827] outline-none border border-zinc-200 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
           >
             <option value="All">All Status</option>
             <option value="Successful">Successful</option>
@@ -139,18 +139,18 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
           </select>
         </div>
 
-        {/* Summary & Transaction List Card (IMG_2344) */}
-        <section className="rounded-2xl bg-[#222325] overflow-hidden">
-          <div className="p-4 border-b border-white/5">
+        {/* Summary & Transaction List Card */}
+        <section className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] overflow-hidden">
+          <div className="p-4 border-b border-zinc-100">
             <div className="flex items-center justify-between">
               <select
                 aria-label="Filter by month"
                 value={monthKey}
                 onChange={(e) => setMonthKey(e.target.value)}
-                className="bg-transparent text-base font-bold text-white outline-none"
+                className="bg-transparent text-base font-bold text-[#111827] outline-none"
               >
                 {monthOptions.map((m) => (
-                  <option key={m} value={m} className="bg-[#222325]">
+                  <option key={m} value={m} className="bg-white text-[#111827]">
                     {formatMonthShort(m)}
                   </option>
                 ))}
@@ -159,26 +159,26 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAnalysis(true)}
-                className="rounded-full bg-[#00D67D] px-4 py-1 text-xs font-extrabold text-[#0B1711]"
+                className="rounded-full bg-[#00B875] px-4 py-1 text-xs font-bold text-white hover:brightness-95 transition"
               >
                 Analysis
               </button>
             </div>
 
-            <div className="mt-2 flex items-center gap-4 text-xs text-zinc-400 tabular-nums">
+            <div className="mt-2 flex items-center gap-4 text-xs text-zinc-500 tabular-nums">
               <span>
-                In <strong className="text-white">{formatNaira(summary.totalIn)}</strong>
+                In <strong className="text-[#111827]">{formatNaira(summary.totalIn)}</strong>
               </span>
               <span>
-                Out <strong className="text-white">{formatNaira(summary.totalOut)}</strong>
+                Out <strong className="text-[#111827]">{formatNaira(summary.totalOut)}</strong>
               </span>
             </div>
           </div>
 
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-zinc-100">
             {filtered.length === 0 ? (
-              <div className="py-12 text-center text-xs text-zinc-400">
-                No simulated transactions match your current filter.
+              <div className="py-12 text-center text-xs text-zinc-500">
+                No transactions match your current filter.
               </div>
             ) : (
               filtered.map((tx) => {
@@ -194,14 +194,14 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                     key={tx.id}
                     type="button"
                     onClick={() => onSelectTransaction(tx)}
-                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition"
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-zinc-50 transition"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                           isInterest
                             ? 'bg-violet-100 text-violet-600'
-                            : 'bg-[#E6F8EE] text-[#00B86B]'
+                            : 'bg-[#E7FBF2] text-[#00A86B]'
                         }`}
                       >
                         {isInterest ? (
@@ -220,10 +220,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                       </span>
 
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white truncate">
+                        <p className="text-sm font-semibold text-[#111827] truncate">
                           {tx.title}
                         </p>
-                        <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
+                        <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
                           {formatOPayDateTime(tx.createdAt)}
                         </p>
                       </div>
@@ -232,7 +232,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                     <div className="text-right shrink-0">
                       <p
                         className={`text-sm font-bold tabular-nums ${
-                          isIn ? 'text-[#00D67D]' : 'text-white'
+                          isIn ? 'text-[#00A86B]' : 'text-[#111827]'
                         }`}
                       >
                         {isIn ? '+' : '-'}
@@ -241,10 +241,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                       <span
                         className={`inline-block mt-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                           tx.status === 'Successful'
-                            ? 'bg-[#153528] text-[#00D67D]'
+                            ? 'bg-[#E7FBF2] text-[#00A86B]'
                             : tx.status === 'Failed'
-                              ? 'bg-rose-500/20 text-rose-400'
-                              : 'bg-amber-500/20 text-amber-300'
+                              ? 'bg-rose-50 text-rose-600'
+                              : 'bg-amber-50 text-amber-600'
                         }`}
                       >
                         {tx.status}
@@ -260,31 +260,31 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
       {/* Analysis Modal */}
       {showAnalysis && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#222325] border border-white/10 p-5 text-white">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white border border-zinc-100 p-5 text-[#111827] shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-[#00D67D]" />
+                <BarChart3 className="w-5 h-5 text-[#00B875]" />
                 <h3 className="text-base font-bold">Spending Analysis</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAnalysis(false)}
-                className="p-1.5 rounded-full hover:bg-white/10"
+                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3 mb-4">
-              <div className="rounded-xl bg-[#2B2D30] p-3">
-                <p className="text-xs text-zinc-400">Total Inflow</p>
-                <p className="text-base font-extrabold text-[#00D67D] tabular-nums mt-0.5">
+              <div className="rounded-xl bg-[#E7FBF2] p-3">
+                <p className="text-xs text-zinc-600">Total Inflow</p>
+                <p className="text-base font-extrabold text-[#00A86B] tabular-nums mt-0.5">
                   {formatNaira(summary.totalIn)}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#2B2D30] p-3">
-                <p className="text-xs text-zinc-400">Total Outflow</p>
-                <p className="text-base font-extrabold text-white tabular-nums mt-0.5">
+              <div className="rounded-xl bg-[#F4F5F7] p-3">
+                <p className="text-xs text-zinc-600">Total Outflow</p>
+                <p className="text-base font-extrabold text-[#111827] tabular-nums mt-0.5">
                   {formatNaira(summary.totalOut)}
                 </p>
               </div>
@@ -298,14 +298,14 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                 return (
                   <div key={item.category}>
                     <div className="flex justify-between text-xs mb-1">
-                      <span className="text-zinc-200">{item.category}</span>
-                      <span className="font-semibold tabular-nums">
+                      <span className="text-zinc-700 font-medium">{item.category}</span>
+                      <span className="font-semibold text-[#111827] tabular-nums">
                         {formatNaira(item.total)} ({pct}%)
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
                       <div
-                        className="h-full bg-[#00D67D] rounded-full"
+                        className="h-full bg-[#00B875] rounded-full"
                         style={{width: `${pct}%`}}
                       />
                     </div>
