@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --opay-green: #00D67D;
+    --opay-green-splash: #00B86B;
+    --opay-green-card: #1ED78D;
+    --opay-navy: #1B1464;
+    --opay-bg: #141516;
+    --opay-surface: #222325;
+    --opay-surface-2: #2B2C2F;
+  }
+
+  html,
+  body {
+    font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #121314;
+    color: #F4F5F6;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom scrollbar hiding for mobile carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Receipt scalloped ticket edge */
+.receipt-scallop-top {
+  background-image: radial-gradient(circle at 12px 0px, #141516 7px, transparent 7.5px);
+  background-size: 24px 12px;
+  background-repeat: repeat-x;
+}
+
+.receipt-scallop-bottom {
+  background-image: radial-gradient(circle at 12px 12px, #141516 7px, transparent 7.5px);
+  background-size: 24px 12px;
+  background-repeat: repeat-x;
+}
+
+/* Print stylesheet for receipts */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible !important;
+  }
+  #printable-receipt {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 24px !important;
+  }
+}

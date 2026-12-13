@@ -1,0 +1,1208 @@
+import React, {useMemo, useState} from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  Flame,
+  Landmark,
+  PiggyBank,
+  QrCode,
+  ShieldCheck,
+  Smartphone,
+  Ticket,
+  Tv,
+  Wifi,
+  Zap,
+} from 'lucide-react';
+import {PersistedUserState, SubRoute, VoucherItem} from '../types/opay';
+import {
+  BETTING_PLATFORMS,
+  DATA_PLANS,
+  ELECTRICITY_DISCOS,
+  TV_PROVIDERS,
+} from '../services/mockDatabase';
+import {
+  getAvailableBalance,
+  lookupMeterCustomer,
+  lookupSmartcardCustomer,
+} from '../services/simulationEngine';
+import {formatNaira} from '../utils/format';
+import {NetworkBadge} from '../components/OPayLogo';
+import {PendingPaymentReview} from '../components/PaymentFlowModals';
+
+interface BillsPageProps {
+  route: SubRoute;
+  userState: PersistedUserState;
+  preselectedVoucher: VoucherItem | null;
+  savingsBucket: 'targets' | 'safeBox' | 'fixed' | 'spendAndSave';
+  onBack: () => void;
+  onNavigateSub: (route: SubRoute) => void;
+  onConfirmPayment: (
+    review: PendingPaymentReview,
+    options: {
+      category: 'Airtime' | 'Data' | 'Electricity' | 'TV' | 'Betting' | 'Transfer';
+      remark?: string;
+      cashbackEarned?: number;
+      voucherIdUsed?: string;
+    }
+  ) => void;
+  onSimulatedCredit: (amount: number, sourceTitle: string, senderName: string) => void;
+  onSavingsMove: (
+    bucket: 'targets' | 'safeBox' | 'fixed' | 'spendAndSave',
+    direction: 'deposit' | 'withdraw',
+    amount: number
+  ) => {ok: boolean; error?: string};
+}
+
+export const BillsPages: React.FC<BillsPageProps> = ({
+  route,
+  userState,
+  preselectedVoucher,
+  savingsBucket,
+  onBack,
+  onNavigateSub,
+  onConfirmPayment,
+  onSimulatedCredit,
+  onSavingsMove,
+}) => {
+  // Shared network/phone state for Airtime & Data
+  const [network, setNetwork] = useState<'MTN' | 'Airtel' | 'Glo' | '9mobile'>('MTN');
+  const [phone, setPhone] = useState(`0${userState.profile.phone}`);
+  const [airtimeAmount, setAirtimeAmount] = useState<string>('500');
+  const [dataCategory, setDataCategory] = useState<'Hot' | 'Daily' | 'Weekly' | 'Monthly'>('Hot');
+
+  // Electricity state
+  const [discoId, setDiscoId] = useState(ELECTRICITY_DISCOS[0].id);
+  const [meterType, setMeterType] = useState<'Prepaid' | 'Postpaid'>('Prepaid');
+  const [meterNumber, setMeterNumber] = useState('45012345678');
+  const [elecAmount, setElecAmount] = useState('2000');
+
+  // TV state
+  const [tvProviderId, setTvProviderId] = useState<'DStv' | 'GOtv' | 'StarTimes'>('DStv');
+  const [smartcard, setSmartcard] = useState('7029182736');
+  const [selectedTvPkgId, setSelectedTvPkgId] = useState(TV_PROVIDERS[0].packages[3].id);
+
+  // Betting state
+  const [betPlatformId, setBetPlatformId] = useState(BETTING_PLATFORMS[0].id);
+  const [betUserId, setBetUserId] = useState('88192045');
+  const [betAmount, setBetAmount] = useState('1000');
+
+  // QR Pay state
+  const [qrTab, setQrTab] = useState<'scan' | 'myqr'>('scan');
+  const [qrMerchantCode, setQrMerchantCode] = useState('OPAY-MERCHANT-SOEASY-5153');
+  const [qrAmount, setQrAmount] = useState('1500');
+
+  // Add Money state
+  const [addAmount, setAddAmount] = useState('5000');
+  const [addFeedback, setAddFeedback] = useState<string | null>(null);
+
+  // Savings Bucket state
+  const [savDir, setSavDir] = useState<'deposit' | 'withdraw'>('deposit');
+  const [savAmount, setSavAmount] = useState('1000');
+  const [savMsg, setSavMsg] = useState<{ok: boolean; text: string} | null>(null);
+
+  // Loan calculator state
+  const [loanAmount, setLoanAmount] = useState(25000);
+  const [loanDays, setLoanDays] = useState<30 | 60 | 90>(30);
+  const [loanToast, setLoanToast] = useState<string | null>(null);
+
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const selectedDisco =
+    ELECTRICITY_DISCOS.find((d) => d.id === discoId) ?? ELECTRICITY_DISCOS[0];
+  const meterLookup = useMemo(
+    () => lookupMeterCustomer(meterNumber, selectedDisco.name),
+    [meterNumber, selectedDisco.name]
+  );
+
+  const selectedTvProvider =
+    TV_PROVIDERS.find((p) => p.id === tvProviderId) ?? TV_PROVIDERS[0];
+  const smartcardLookup = useMemo(
+    () => lookupSmartcardCustomer(smartcard, selectedTvProvider.name),
+    [smartcard, selectedTvProvider.name]
+  );
+  const selectedTvPackage =
+    selectedTvProvider.packages.find((p) => p.id === selectedTvPkgId) ??
+    selectedTvProvider.packages[0];
+
+  const cashbackRate =
+    network === 'Glo' ? 0.06 : network === '9mobile' ? 0.05 : 0.035;
+
+  const Header = ({title}: {title: string}) => (
+    <header className="px-4 py-3 flex items-center justify-between border-b border-white/5 bg-[#141516] sticky top-0 z-20">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Back"
+        className="p-2 -ml-2 rounded-full hover:bg-white/10"
+      >
+        <ArrowLeft className="w-5 h-5" />
+      </button>
+      <h1 className="text-base font-bold text-white">{title}</h1>
+      <div className="w-8" />
+    </header>
+  );
+
+  // AIRTIME
+  if (route === 'airtime') {
+    const amtNum = Number(airtimeAmount || '0');
+    const cashback = Number((amtNum * cashbackRate).toFixed(2));
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="Airtime" />
+        <div className="p-4 space-y-4">
+          <div className="rounded-2xl bg-[#153528] border border-[#00D67D]/30 px-3.5 py-2.5 text-xs text-[#00D67D] flex items-center justify-between">
+            <span>{network} Cashback Offer</span>
+            <strong className="font-bold">Up to {(cashbackRate * 100).toFixed(1)}%</strong>
+          </div>
+
+          {/* Network Selector */}
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <p className="text-xs font-semibold text-zinc-400">Select Network</p>
+            <div className="grid grid-cols-4 gap-2">
+              {(['MTN', 'Airtel', 'Glo', '9mobile'] as const).map((net) => (
+                <button
+                  key={net}
+                  type="button"
+                  onClick={() => setNetwork(net)}
+                  className={`rounded-xl p-2.5 flex flex-col items-center gap-1.5 border transition ${
+                    network === net
+                      ? 'bg-[#153528] border-[#00D67D]'
+                      : 'bg-[#2B2D30] border-transparent'
+                  }`}
+                >
+                  <NetworkBadge network={net} size={32} />
+                  <span className="text-[11px] font-semibold">{net}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="pt-2">
+              <label htmlFor="airtime-phone" className="block text-xs text-zinc-400 mb-1">
+                Phone Number
+              </label>
+              <input
+                id="airtime-phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value.replace(/\D/g, '').slice(0, 11));
+                  setFormError(null);
+                }}
+                placeholder="07017112627"
+                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none border border-white/5 focus:border-[#00D67D] tabular-nums"
+              />
+            </div>
+          </div>
+
+          {/* Amount Presets */}
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <p className="text-xs font-semibold text-zinc-400">Select Amount</p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {[100, 200, 500, 1000, 2000, 5000].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => {
+                    setAirtimeAmount(String(val));
+                    setFormError(null);
+                  }}
+                  className={`rounded-xl py-2.5 text-center border transition ${
+                    amtNum === val
+                      ? 'bg-[#153528] border-[#00D67D] text-[#00D67D]'
+                      : 'bg-[#2B2D30] border-transparent text-white'
+                  }`}
+                >
+                  <div className="text-sm font-extrabold tabular-nums">₦{val}</div>
+                  <div className="text-[10px] text-emerald-400">
+                    +₦{(val * cashbackRate).toFixed(0)} CB
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label htmlFor="airtime-custom" className="block text-xs text-zinc-400 mb-1">
+                Or Enter Custom Amount (₦50 - ₦50,000)
+              </label>
+              <div className="flex items-center gap-2 rounded-xl bg-[#2B2D30] px-3.5 h-11 border border-white/5 focus-within:border-[#00D67D]">
+                <span className="font-bold text-zinc-300">₦</span>
+                <input
+                  id="airtime-custom"
+                  type="number"
+                  value={airtimeAmount}
+                  onChange={(e) => {
+                    setAirtimeAmount(e.target.value);
+                    setFormError(null);
+                  }}
+                  className="w-full bg-transparent text-sm font-bold text-white outline-none tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
+          {formError && <p className="text-xs text-rose-400">{formError}</p>}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (phone.length < 10) {
+                setFormError('Enter a valid 10 or 11 digit phone number.');
+                return;
+              }
+              if (!Number.isFinite(amtNum) || amtNum < 50) {
+                setFormError('Minimum airtime amount is ₦50.');
+                return;
+              }
+              onConfirmPayment(
+                {
+                  title: 'Airtime',
+                  recipientName: `${network} Airtime (${phone})`,
+                  recipientAccount: phone,
+                  recipientBank: `${network} Nigeria`,
+                  amount: amtNum,
+                  fee: 0,
+                  vat: 0,
+                },
+                {
+                  category: 'Airtime',
+                  remark: `${network} Airtime Top-up`,
+                  cashbackEarned: cashback,
+                }
+              );
+            }}
+            className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+          >
+            Pay {amtNum >= 50 ? formatNaira(amtNum) : ''}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // DATA
+  if (route === 'data') {
+    const plans = DATA_PLANS.filter(
+      (p) => p.network === network && p.category === dataCategory
+    );
+    const activeDataVoucher =
+      preselectedVoucher?.category === 'Data' && !preselectedVoucher.used
+        ? preselectedVoucher
+        : userState.vouchers.find((v) => v.category === 'Data' && !v.used);
+
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="Mobile Data" />
+        <div className="p-4 space-y-4">
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <div className="grid grid-cols-4 gap-2">
+              {(['MTN', 'Airtel', 'Glo', '9mobile'] as const).map((net) => (
+                <button
+                  key={net}
+                  type="button"
+                  onClick={() => setNetwork(net)}
+                  className={`rounded-xl p-2 flex flex-col items-center gap-1 border transition ${
+                    network === net
+                      ? 'bg-[#153528] border-[#00D67D]'
+                      : 'bg-[#2B2D30] border-transparent'
+                  }`}
+                >
+                  <NetworkBadge network={net} size={28} />
+                  <span className="text-[11px] font-semibold">{net}</span>
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="tel"
+              aria-label="Recipient phone number"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
+              placeholder="Phone Number"
+              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none tabular-nums"
+            />
+          </div>
+
+          {activeDataVoucher && (
+            <div className="rounded-xl bg-[#153528] border border-[#00D67D]/30 px-3.5 py-2 text-xs text-[#00D67D] flex items-center gap-2">
+              <Ticket className="w-4 h-4 shrink-0" />
+              <span>
+                ₦{activeDataVoucher.amount} Data Voucher auto-applies on plans &ge; ₦
+                {activeDataVoucher.minSpend.toLocaleString()}
+              </span>
+            </div>
+          )}
+
+          <div className="rounded-2xl bg-[#222325] p-4">
+            <div className="flex items-center gap-4 border-b border-white/10 pb-2.5 text-xs font-bold">
+              {(['Hot', 'Daily', 'Weekly', 'Monthly'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setDataCategory(cat)}
+                  className={dataCategory === cat ? 'text-[#00D67D]' : 'text-zinc-400'}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              {plans.map((plan) => {
+                const discount =
+                  activeDataVoucher && plan.price >= activeDataVoucher.minSpend
+                    ? activeDataVoucher.amount
+                    : 0;
+                return (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    onClick={() => {
+                      if (phone.length < 10) {
+                        setFormError('Enter a valid phone number first.');
+                        return;
+                      }
+                      onConfirmPayment(
+                        {
+                          title: `${plan.network} ${plan.size} Data`,
+                          recipientName: `${plan.network} Data (${phone})`,
+                          recipientAccount: phone,
+                          recipientBank: `${plan.network} Nigeria`,
+                          amount: plan.price,
+                          fee: 0,
+                          vat: 0,
+                          discount,
+                          packageName: `${plan.size} · ${plan.validity}`,
+                        },
+                        {
+                          category: 'Data',
+                          remark: plan.description,
+                          cashbackEarned: plan.cashback,
+                          voucherIdUsed: discount > 0 ? activeDataVoucher?.id : undefined,
+                        }
+                      );
+                    }}
+                    className="rounded-xl bg-[#2B2D30] hover:bg-[#33363A] p-3 text-left transition flex flex-col justify-between"
+                  >
+                    <div>
+                      <span className="text-base font-extrabold text-white">
+                        {plan.size}
+                      </span>
+                      <p className="text-[11px] text-[#00D67D] font-semibold">
+                        {plan.validity}
+                      </p>
+                      <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">
+                        {plan.description}
+                      </p>
+                    </div>
+                    <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between">
+                      <span className="text-sm font-extrabold text-white tabular-nums">
+                        {formatNaira(plan.price)}
+                      </span>
+                      <span className="text-[10px] text-amber-300">
+                        +₦{plan.cashback} CB
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+              {plans.length === 0 && (
+                <p className="col-span-2 py-6 text-center text-xs text-zinc-400">
+                  Switch tab to view available {network} plans.
+                </p>
+              )}
+            </div>
+            {formError && <p className="mt-2 text-xs text-rose-400">{formError}</p>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ELECTRICITY
+  if (route === 'electricity') {
+    const amtNum = Number(elecAmount || '0');
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="Electricity" />
+        <div className="p-4 space-y-4">
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <label htmlFor="disco-select" className="block text-xs text-zinc-400">
+              Distribution Company (DisCo)
+            </label>
+            <select
+              id="disco-select"
+              value={discoId}
+              onChange={(e) => setDiscoId(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3 text-sm font-semibold text-white outline-none"
+            >
+              {ELECTRICITY_DISCOS.map((d) => (
+                <option key={d.id} value={d.id} className="bg-[#222325]">
+                  {d.name} — {d.state}
+                </option>
+              ))}
+            </select>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(['Prepaid', 'Postpaid'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setMeterType(t)}
+                  className={`h-10 rounded-xl text-xs font-bold transition ${
+                    meterType === t
+                      ? 'bg-[#00D67D] text-[#0B1711]'
+                      : 'bg-[#2B2D30] text-zinc-300'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label htmlFor="meter-num" className="block text-xs text-zinc-400 mb-1">
+                Meter Number (Demo: 45012345678)
+              </label>
+              <input
+                id="meter-num"
+                type="text"
+                inputMode="numeric"
+                value={meterNumber}
+                onChange={(e) =>
+                  setMeterNumber(e.target.value.replace(/\D/g, '').slice(0, 13))
+                }
+                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none tabular-nums"
+              />
+            </div>
+
+            {meterLookup.found ? (
+              <div className="rounded-xl bg-[#153528] p-3 text-xs space-y-0.5">
+                <div className="flex items-center gap-1.5 font-bold text-[#00D67D]">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{meterLookup.customerName}</span>
+                </div>
+                <p className="text-zinc-300">{meterLookup.address}</p>
+              </div>
+            ) : (
+              <p className="text-xs text-rose-400">{meterLookup.error}</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <label htmlFor="elec-amt" className="block text-xs text-zinc-400">
+              Amount (Minimum ₦500)
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[1000, 2000, 5000].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setElecAmount(String(v))}
+                  className={`h-10 rounded-xl text-xs font-bold tabular-nums ${
+                    amtNum === v
+                      ? 'bg-[#153528] text-[#00D67D] border border-[#00D67D]'
+                      : 'bg-[#2B2D30] text-zinc-200'
+                  }`}
+                >
+                  ₦{v.toLocaleString()}
+                </button>
+              ))}
+            </div>
+            <input
+              id="elec-amt"
+              type="number"
+              value={elecAmount}
+              onChange={(e) => setElecAmount(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={!meterLookup.found || amtNum < 500}
+            onClick={() =>
+              onConfirmPayment(
+                {
+                  title: `${selectedDisco.shortName} ${meterType}`,
+                  recipientName: meterLookup.customerName ?? 'Demo Meter',
+                  recipientAccount: meterNumber,
+                  recipientBank: selectedDisco.name,
+                  amount: amtNum,
+                  fee: 0,
+                  vat: 0,
+                  packageName: `${meterType} Token`,
+                },
+                {
+                  category: 'Electricity',
+                  remark: `${selectedDisco.shortName} ${meterType} Electricity`,
+                  cashbackEarned: 20,
+                }
+              )
+            }
+            className="w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm"
+          >
+            Pay {amtNum >= 500 ? formatNaira(amtNum) : ''}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // TELEVISION SUBSCRIPTIONS
+  if (route === 'tv') {
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="TV Subscription" />
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-3 gap-2.5">
+            {TV_PROVIDERS.map((prov) => (
+              <button
+                key={prov.id}
+                type="button"
+                onClick={() => {
+                  setTvProviderId(prov.id);
+                  setSelectedTvPkgId(prov.packages[0].id);
+                  if (prov.id === 'DStv') setSmartcard('7029182736');
+                  if (prov.id === 'GOtv') setSmartcard('8012345678');
+                  if (prov.id === 'StarTimes') setSmartcard('4123456789');
+                }}
+                className={`rounded-2xl p-3 flex flex-col items-center gap-1.5 border transition ${
+                  tvProviderId === prov.id
+                    ? 'bg-[#153528] border-[#00D67D]'
+                    : 'bg-[#222325] border-transparent'
+                }`}
+              >
+                <span
+                  style={{backgroundColor: prov.color}}
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-white text-[10px] font-extrabold"
+                >
+                  {prov.name}
+                </span>
+                <span className="text-xs font-bold">{prov.name}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <label htmlFor="smartcard-input" className="block text-xs text-zinc-400">
+              Smartcard / IUC Number
+            </label>
+            <input
+              id="smartcard-input"
+              type="text"
+              inputMode="numeric"
+              value={smartcard}
+              onChange={(e) =>
+                setSmartcard(e.target.value.replace(/\D/g, '').slice(0, 12))
+              }
+              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none tabular-nums"
+            />
+            {smartcardLookup.found ? (
+              <div className="rounded-xl bg-[#153528] p-3 text-xs space-y-0.5">
+                <div className="flex items-center gap-1.5 font-bold text-[#00D67D]">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{smartcardLookup.customerName}</span>
+                </div>
+                <p className="text-zinc-300">
+                  Current Bouquet: {smartcardLookup.currentBouquet}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-rose-400">{smartcardLookup.error}</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-zinc-400">
+              Select {selectedTvProvider.name} Bouquet
+            </p>
+            {selectedTvProvider.packages.map((pkg) => (
+              <button
+                key={pkg.id}
+                type="button"
+                onClick={() => setSelectedTvPkgId(pkg.id)}
+                className={`w-full rounded-xl p-3 flex items-center justify-between text-left border transition ${
+                  selectedTvPkgId === pkg.id
+                    ? 'bg-[#153528] border-[#00D67D]'
+                    : 'bg-[#2B2D30] border-transparent'
+                }`}
+              >
+                <div>
+                  <p className="text-sm font-bold text-white">{pkg.name}</p>
+                  <p className="text-[11px] text-zinc-400">{pkg.channels}</p>
+                </div>
+                <span className="text-sm font-extrabold text-[#00D67D] tabular-nums">
+                  {formatNaira(pkg.price)}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            disabled={!smartcardLookup.found}
+            onClick={() =>
+              onConfirmPayment(
+                {
+                  title: `${selectedTvPackage.name} Renewal`,
+                  recipientName: smartcardLookup.customerName ?? 'TV Subscriber',
+                  recipientAccount: smartcard,
+                  recipientBank: selectedTvProvider.name,
+                  amount: selectedTvPackage.price,
+                  fee: 0,
+                  vat: 0,
+                  packageName: selectedTvPackage.name,
+                },
+                {
+                  category: 'TV',
+                  remark: `${selectedTvPackage.name} Subscription`,
+                  cashbackEarned: 30,
+                }
+              )
+            }
+            className="w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm"
+          >
+            Pay {formatNaira(selectedTvPackage.price)}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // BETTING
+  if (route === 'betting') {
+    const plat =
+      BETTING_PLATFORMS.find((b) => b.id === betPlatformId) ??
+      BETTING_PLATFORMS[0];
+    const amtNum = Number(betAmount || '0');
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="Betting Top-up" />
+        <div className="p-4 space-y-4">
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <p className="text-xs font-semibold text-zinc-400">
+              Select Betting Platform
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {BETTING_PLATFORMS.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setBetPlatformId(b.id)}
+                  className={`rounded-xl p-3 text-left border transition ${
+                    betPlatformId === b.id
+                      ? 'bg-[#153528] border-[#00D67D]'
+                      : 'bg-[#2B2D30] border-transparent'
+                  }`}
+                >
+                  <p className="text-sm font-bold text-white">{b.name}</p>
+                  <p className="text-[11px] text-[#00D67D]">{b.bonus}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <div>
+              <label htmlFor="bet-uid" className="block text-xs text-zinc-400 mb-1">
+                {plat.name} User ID
+              </label>
+              <input
+                id="bet-uid"
+                type="text"
+                value={betUserId}
+                onChange={(e) => setBetUserId(e.target.value)}
+                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-semibold text-white outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="bet-amt" className="block text-xs text-zinc-400 mb-1">
+                Amount (₦100 minimum)
+              </label>
+              <input
+                id="bet-amt"
+                type="number"
+                value={betAmount}
+                onChange={(e) => setBetAmount(e.target.value)}
+                className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!betUserId.trim() || amtNum < 100}
+            onClick={() =>
+              onConfirmPayment(
+                {
+                  title: `${plat.name} Funding`,
+                  recipientName: `${plat.name} Wallet (${betUserId})`,
+                  recipientAccount: betUserId,
+                  recipientBank: plat.name,
+                  amount: amtNum,
+                  fee: 0,
+                  vat: 0,
+                },
+                {
+                  category: 'Betting',
+                  remark: `${plat.name} Wallet Top-up`,
+                  cashbackEarned: 15,
+                }
+              )
+            }
+            className="w-full h-12 rounded-full bg-[#00D67D] disabled:opacity-40 text-[#0B1711] font-extrabold text-sm"
+          >
+            Fund {plat.name} ({formatNaira(amtNum)})
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // QR PAY
+  if (route === 'qr-pay') {
+    const amtNum = Number(qrAmount || '0');
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="QR Pay" />
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-2 rounded-xl bg-[#222325] p-1">
+            <button
+              type="button"
+              onClick={() => setQrTab('scan')}
+              className={`h-9 rounded-lg text-xs font-bold ${
+                qrTab === 'scan' ? 'bg-[#00D67D] text-[#0B1711]' : 'text-zinc-300'
+              }`}
+            >
+              Pay Merchant QR
+            </button>
+            <button
+              type="button"
+              onClick={() => setQrTab('myqr')}
+              className={`h-9 rounded-lg text-xs font-bold ${
+                qrTab === 'myqr' ? 'bg-[#00D67D] text-[#0B1711]' : 'text-zinc-300'
+              }`}
+            >
+              My Receive QR
+            </button>
+          </div>
+
+          {qrTab === 'scan' ? (
+            <div className="rounded-2xl bg-[#222325] p-4 space-y-4">
+              <div className="aspect-square max-w-[200px] mx-auto rounded-2xl border-2 border-dashed border-[#00D67D] bg-[#161918] flex flex-col items-center justify-center text-center p-4">
+                <QrCode className="w-16 h-16 text-[#00D67D]" />
+                <p className="mt-2 text-xs text-zinc-300">
+                  Simulated QR Scanner Ready
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Merchant QR Code
+                </label>
+                <input
+                  type="text"
+                  value={qrMerchantCode}
+                  onChange={(e) => setQrMerchantCode(e.target.value)}
+                  className="w-full h-10 rounded-xl bg-[#2B2D30] px-3 text-xs text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Payment Amount (₦)
+                </label>
+                <input
+                  type="number"
+                  value={qrAmount}
+                  onChange={(e) => setQrAmount(e.target.value)}
+                  className="w-full h-11 rounded-xl bg-[#2B2D30] px-3 text-sm font-bold text-white outline-none tabular-nums"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={amtNum < 50}
+                onClick={() =>
+                  onConfirmPayment(
+                    {
+                      title: 'OPay QR Merchant Pay',
+                      recipientName: 'ECJN FOODS Services - SoEasy',
+                      recipientAccount: qrMerchantCode,
+                      recipientBank: 'OPay QR Merchant',
+                      amount: amtNum,
+                      fee: 0,
+                      vat: 0,
+                    },
+                    {
+                      category: 'Transfer',
+                      remark: `QR Payment (${qrMerchantCode})`,
+                    }
+                  )
+                }
+                className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+              >
+                Pay {formatNaira(amtNum)}
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-white text-[#111827] p-6 text-center space-y-3">
+              <p className="text-sm font-extrabold">{userState.profile.fullName}</p>
+              <p className="text-xs text-zinc-500 tabular-nums">
+                OPay Account: {userState.profile.accountNumber}
+              </p>
+              <div className="w-44 h-44 mx-auto rounded-2xl border-4 border-[#00B86B] flex items-center justify-center bg-emerald-50">
+                <QrCode className="w-32 h-32 text-[#1B1464]" />
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                Educational Receive QR · Simulated OPay Profile
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ADD MONEY
+  if (route === 'add-money') {
+    const amtNum = Number(addAmount || '0');
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="Add Money (Simulated)" />
+        <div className="p-4 space-y-4">
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-2">
+            <p className="text-xs text-zinc-400">Your OPay Account Number</p>
+            <div className="flex items-center justify-between">
+              <span className="text-xl font-extrabold tracking-wide tabular-nums">
+                {userState.profile.accountNumber}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(userState.profile.accountNumber);
+                  setAddFeedback('Account number copied.');
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-[#153528] text-[#00D67D] px-3 py-1 text-xs font-bold"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy</span>
+              </button>
+            </div>
+            <p className="text-xs text-zinc-400">{userState.profile.fullName}</p>
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <h2 className="text-sm font-bold">
+              Instant Educational Top-Up Faucet
+            </h2>
+            <p className="text-xs text-zinc-400">
+              Credit your simulated OWealth wallet to practice transfers and bill
+              payments.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {[2000, 5000, 20000].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setAddAmount(String(val))}
+                  className={`h-10 rounded-xl text-xs font-bold tabular-nums ${
+                    amtNum === val
+                      ? 'bg-[#153528] text-[#00D67D] border border-[#00D67D]'
+                      : 'bg-[#2B2D30] text-white'
+                  }`}
+                >
+                  +₦{val.toLocaleString()}
+                </button>
+              ))}
+            </div>
+            <input
+              type="number"
+              value={addAmount}
+              onChange={(e) => setAddAmount(e.target.value)}
+              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+            />
+            <button
+              type="button"
+              disabled={amtNum <= 0}
+              onClick={() => {
+                onSimulatedCredit(
+                  amtNum,
+                  'Simulated Wallet Top-up',
+                  'OPay Educational Faucet'
+                );
+                setAddFeedback(
+                  `Credited ${formatNaira(amtNum)} to your simulated balance!`
+                );
+              }}
+              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+            >
+              Add {amtNum > 0 ? formatNaira(amtNum) : ''} Now
+            </button>
+            {addFeedback && (
+              <p className="text-xs text-[#00D67D] font-semibold text-center">
+                {addFeedback}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // SAVINGS BUCKET
+  if (route === 'savings-bucket') {
+    const labels = {
+      targets: 'Targets Savings',
+      safeBox: 'SafeBox (20% p.a.)',
+      fixed: 'Fixed Savings',
+      spendAndSave: 'Spend & Save',
+    };
+    const bucketBal = userState.balances[savingsBucket];
+    const available = getAvailableBalance(userState);
+    const amtNum = Number(savAmount || '0');
+
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title={labels[savingsBucket]} />
+        <div className="p-4 space-y-4">
+          <div
+            className="rounded-2xl p-5 text-[#0A1F14]"
+            style={{background: 'linear-gradient(135deg, #21DF93, #15C97E)'}}
+          >
+            <p className="text-xs font-semibold">Bucket Balance</p>
+            <p className="text-3xl font-extrabold tabular-nums mt-1">
+              {formatNaira(bucketBal)}
+            </p>
+            <p className="text-xs font-medium mt-2">
+              Available Wallet/OWealth: {formatNaira(available)}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSavDir('deposit')}
+                className={`h-10 rounded-xl text-xs font-bold ${
+                  savDir === 'deposit'
+                    ? 'bg-[#00D67D] text-[#0B1711]'
+                    : 'bg-[#2B2D30] text-zinc-300'
+                }`}
+              >
+                Save / Deposit
+              </button>
+              <button
+                type="button"
+                onClick={() => setSavDir('withdraw')}
+                className={`h-10 rounded-xl text-xs font-bold ${
+                  savDir === 'withdraw'
+                    ? 'bg-[#00D67D] text-[#0B1711]'
+                    : 'bg-[#2B2D30] text-zinc-300'
+                }`}
+              >
+                Withdraw to OWealth
+              </button>
+            </div>
+
+            <input
+              type="number"
+              value={savAmount}
+              onChange={(e) => {
+                setSavAmount(e.target.value);
+                setSavMsg(null);
+              }}
+              className="w-full h-11 rounded-xl bg-[#2B2D30] px-3.5 text-sm font-bold text-white outline-none tabular-nums"
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                const res = onSavingsMove(savingsBucket, savDir, amtNum);
+                if (res.ok) {
+                  setSavMsg({
+                    ok: true,
+                    text: `${
+                      savDir === 'deposit' ? 'Saved' : 'Withdrew'
+                    } ${formatNaira(amtNum)} successfully.`,
+                  });
+                } else {
+                  setSavMsg({ok: false, text: res.error ?? 'Action failed.'});
+                }
+              }}
+              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+            >
+              {savDir === 'deposit' ? 'Save Now' : 'Withdraw Now'}
+            </button>
+
+            {savMsg && (
+              <p
+                className={`text-xs text-center font-semibold ${
+                  savMsg.ok ? 'text-[#00D67D]' : 'text-rose-400'
+                }`}
+              >
+                {savMsg.text}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // LOANS SIMULATOR
+  if (route === 'loans') {
+    const monthlyRate = 0.045;
+    const interest = Math.round(loanAmount * monthlyRate * (loanDays / 30));
+    const totalRepay = loanAmount + interest;
+    return (
+      <div className="min-h-full bg-[#141516] text-white pb-8">
+        <Header title="Loan Center (Educational)" />
+        <div className="p-4 space-y-4">
+          <div className="rounded-2xl bg-[#153528] border border-[#00D67D]/30 p-4">
+            <p className="text-xs text-[#00D67D] font-bold">
+              Educational Credit Calculator
+            </p>
+            <p className="mt-1 text-xs text-zinc-200 leading-relaxed">
+              Explore transparent loan interest and repayment terms. No actual
+              credit underwriting or borrowing occurs.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#222325] p-4 space-y-4">
+            <div>
+              <div className="flex justify-between text-xs mb-2">
+                <span className="text-zinc-400">Simulated Loan Amount</span>
+                <span className="font-extrabold text-[#00D67D] tabular-nums">
+                  {formatNaira(loanAmount)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={5000}
+                max={100000}
+                step={5000}
+                value={loanAmount}
+                onChange={(e) => setLoanAmount(Number(e.target.value))}
+                className="w-full accent-[#00D67D]"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {([30, 60, 90] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setLoanDays(d)}
+                  className={`h-10 rounded-xl text-xs font-bold ${
+                    loanDays === d
+                      ? 'bg-[#00D67D] text-[#0B1711]'
+                      : 'bg-[#2B2D30] text-zinc-300'
+                  }`}
+                >
+                  {d} Days
+                </button>
+              ))}
+            </div>
+
+            <div className="rounded-xl bg-[#2B2D30] p-3.5 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-zinc-400">Principal</span>
+                <span className="font-bold tabular-nums">{formatNaira(loanAmount)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">Simulated Interest (4.5%/mo)</span>
+                <span className="font-bold tabular-nums">{formatNaira(interest)}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-white/10">
+                <span className="font-bold text-white">Total Repayment</span>
+                <span className="font-extrabold text-[#00D67D] tabular-nums">
+                  {formatNaira(totalRepay)}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setLoanToast(
+                  `Simulated EaseMoni offer previewed: ${formatNaira(
+                    loanAmount
+                  )} for ${loanDays} days.`
+                )
+              }
+              className="w-full h-12 rounded-full bg-[#00D67D] text-[#0B1711] font-extrabold text-sm"
+            >
+              Simulate Eligibility Check
+            </button>
+            {loanToast && (
+              <p className="text-xs text-[#00D67D] text-center">{loanToast}</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ALL SERVICES DIRECTORY
+  return (
+    <div className="min-h-full bg-[#141516] text-white pb-8">
+      <Header title="All Services" />
+      <div className="p-4 grid grid-cols-3 gap-3">
+        {[
+          {label: 'To OPay', icon: <Smartphone className="w-5 h-5 text-[#00D67D]" />, route: 'transfer-opay' as SubRoute},
+          {label: 'To Bank', icon: <Landmark className="w-5 h-5 text-[#00D67D]" />, route: 'transfer-bank' as SubRoute},
+          {label: 'Add Money', icon: <CreditCard className="w-5 h-5 text-[#00D67D]" />, route: 'add-money' as SubRoute},
+          {label: 'Airtime', icon: <Smartphone className="w-5 h-5 text-white" />, route: 'airtime' as SubRoute},
+          {label: 'Mobile Data', icon: <Wifi className="w-5 h-5 text-white" />, route: 'data' as SubRoute},
+          {label: 'Electricity', icon: <Zap className="w-5 h-5 text-amber-400" />, route: 'electricity' as SubRoute},
+          {label: 'TV Sub', icon: <Tv className="w-5 h-5 text-sky-400" />, route: 'tv' as SubRoute},
+          {label: 'Betting', icon: <Flame className="w-5 h-5 text-rose-400" />, route: 'betting' as SubRoute},
+          {label: 'QR Pay', icon: <QrCode className="w-5 h-5 text-[#00D67D]" />, route: 'qr-pay' as SubRoute},
+          {label: 'Loan Center', icon: <PiggyBank className="w-5 h-5 text-emerald-300" />, route: 'loans' as SubRoute},
+          {label: 'Security', icon: <ShieldCheck className="w-5 h-5 text-[#00D67D]" />, route: 'security-center' as SubRoute},
+          {label: 'History', icon: <CheckCircle2 className="w-5 h-5 text-zinc-200" />, route: 'transactions' as SubRoute},
+        ].map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => onNavigateSub(item.route)}
+            className="rounded-2xl bg-[#222325] hover:bg-[#2A2C2F] p-4 flex flex-col items-center gap-2 transition"
+          >
+            <span className="w-11 h-11 rounded-full bg-[#2E3033] flex items-center justify-center">
+              {item.icon}
+            </span>
+            <span className="text-xs font-semibold text-zinc-200">
+              {item.label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="px-4">
+        <button
+          type="button"
+          onClick={() => onNavigateSub('monnify-enquiry')}
+          className="w-full rounded-2xl bg-[#222325] hover:bg-[#2A2C2F] border border-[#00D67D]/30 p-4 flex items-center justify-between text-left transition"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-full bg-[#153528] text-[#00D67D] flex items-center justify-center shrink-0">
+              <Landmark className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-white truncate">
+                Account Name Enquiry
+              </p>
+              <p className="text-xs text-zinc-400 truncate">
+                Monnify Sandbox bank verification
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-bold text-[#00D67D] shrink-0 ml-2">
+            Open
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+};

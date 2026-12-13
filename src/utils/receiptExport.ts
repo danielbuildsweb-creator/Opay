@@ -1,0 +1,188 @@
+import {TransactionRecord} from '../types/opay';
+import {formatNaira, formatReceiptDateTime, maskPhoneDisplay} from './format';
+
+export function downloadReceiptAsPng(tx: TransactionRecord): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 1280;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Background
+  ctx.fillStyle = '#141516';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Ticket card
+  const cardX = 64;
+  const cardY = 64;
+  const cardW = canvas.width - 128;
+  const cardH = canvas.height - 128;
+  ctx.fillStyle = '#222325';
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 28);
+  ctx.fill();
+
+  // Diagonal watermarks
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  ctx.font = '700 42px sans-serif';
+  ctx.rotate(-0.35);
+  for (let y = 100; y < 1400; y += 210) {
+    for (let x = -200; x < 1000; x += 260) {
+      ctx.fillText('OPay SIM', x, y);
+    }
+  }
+  ctx.restore();
+
+  // Header OPay logo ring
+  ctx.beginPath();
+  ctx.arc(cardX + 66, cardY + 72, 22, 0, Math.PI * 2);
+  ctx.strokeStyle = '#00D67D';
+  ctx.lineWidth = 8;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 36px sans-serif';
+  ctx.fillText('Pay', cardX + 98, cardY + 84);
+
+  ctx.fillStyle = '#E5E7EB';
+  ctx.font = '600 26px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('Transaction Receipt', cardX + cardW - 44, cardY + 82);
+
+  // Visible simulation banner
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+  ctx.beginPath();
+  ctx.roundRect(cardX + 44, cardY + 122, cardW - 88, 44, 10);
+  ctx.fill();
+  ctx.fillStyle = '#FBBF24';
+  ctx.font = '700 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    'EDUCATIONAL SIMULATION RECEIPT · NO REAL MONEY TRANSFERRED',
+    canvas.width / 2,
+    cardY + 150
+  );
+
+  // Amount & status
+  ctx.fillStyle = tx.status === 'Successful' ? '#00D67D' : '#F87171';
+  ctx.font = '800 62px sans-serif';
+  ctx.fillText(formatNaira(tx.amount), canvas.width / 2, cardY + 255);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '600 30px sans-serif';
+  ctx.fillText(tx.status, canvas.width / 2, cardY + 305);
+
+  ctx.fillStyle = '#9CA3AF';
+  ctx.font = '500 22px sans-serif';
+  ctx.fillText(formatReceiptDateTime(tx.createdAt), canvas.width / 2, cardY + 348);
+
+  // Dashed divider
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(cardX + 44, cardY + 392);
+  ctx.lineTo(cardX + cardW - 44, cardY + 392);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Rows
+  const rows: [string, string][] = [
+    ['Recipient Details', `${tx.recipientName}\n${tx.recipientBank} | ${tx.recipientAccount}`],
+    ['Sender Details', `${tx.senderName}\n${tx.senderBank} | ${maskPhoneDisplay(tx.senderAccount)}`],
+    ['Payment Method', tx.paymentMethod],
+    ['Charges & VAT', formatNaira(tx.fee + tx.vat)],
+    ['Transaction No.', tx.reference],
+    ['Session ID', tx.sessionId],
+  ];
+  if (tx.token) {
+    rows.push(['Electricity Token', tx.token]);
+  }
+  if (tx.remark) {
+    rows.push(['Description', tx.remark]);
+  }
+
+  let y = cardY + 445;
+  for (const [label, value] of rows) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#9CA3AF';
+    ctx.font = '500 22px sans-serif';
+    ctx.fillText(label, cardX + 44, y);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#F9FAFB';
+    ctx.font = '600 22px sans-serif';
+    const lines = value.split('\n');
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, cardX + cardW - 44, y + idx * 30);
+    });
+    y += lines.length > 1 ? 82 : 58;
+  }
+
+  // Footer
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(cardX + 44, cardY + cardH - 150);
+  ctx.lineTo(cardX + cardW - 44, cardY + cardH - 150);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9CA3AF';
+  ctx.font = '400 19px sans-serif';
+  ctx.fillText(
+    'Educational OPay Simulator Receipt. Generated locally via IndexedDB.',
+    cardX + 44,
+    cardY + cardH - 104
+  );
+  ctx.fillText(
+    'Not a real banking instrument. For learning & demonstration only.',
+    cardX + 44,
+    cardY + cardH - 72
+  );
+
+  const link = document.createElement('a');
+  link.download = `OPay-Sim-Receipt-${tx.reference.slice(-8)}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+export function downloadTransactionsCsv(records: TransactionRecord[]): void {
+  const header = [
+    'Date',
+    'Title',
+    'Category',
+    'Direction',
+    'Amount (NGN)',
+    'Fee + VAT (NGN)',
+    'Status',
+    'Recipient',
+    'Bank',
+    'Account',
+    'Reference',
+    'Simulated',
+  ];
+  const rows = records.map((t) => [
+    t.createdAt,
+    `"${t.title.replace(/"/g, '""')}"`,
+    t.category,
+    t.direction,
+    t.amount.toFixed(2),
+    (t.fee + t.vat).toFixed(2),
+    t.status,
+    `"${t.recipientName.replace(/"/g, '""')}"`,
+    `"${t.recipientBank.replace(/"/g, '""')}"`,
+    t.recipientAccount,
+    t.reference,
+    'EDUCATIONAL_SIMULATION',
+  ]);
+  const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `opay-sim-statement-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
