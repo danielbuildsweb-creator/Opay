@@ -165,8 +165,8 @@ export function renderReceiptToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return false;
 
-  const theme = resolveReceiptTheme(options?.theme);
-  const palette = theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
+  // Always use clean white receipt card palette matching the second image for exports
+  const palette = LIGHT_PALETTE;
 
   const width = 900;
   const cardX = 48;

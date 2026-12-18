@@ -90,8 +90,10 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     res.status(result.status).json({
       ok: result.ok,
-      source: result.source ?? 'catalog',
+      ...(result.source ? {source: result.source} : {}),
       banks: result.data ?? [],
+      ...(result.opayBankCode ? {opayBankCode: result.opayBankCode} : {}),
+      ...(result.opayBankName ? {opayBankName: result.opayBankName} : {}),
       ...(result.code ? {code: result.code} : {}),
       ...(result.error ? {error: result.error} : {}),
     });
@@ -171,17 +173,44 @@ async function startServer() {
       req.method === 'POST'
         ? String(req.body?.bankCode ?? '')
         : String(req.query?.bankCode ?? '');
+    const opayOnly =
+      req.method === 'POST'
+        ? req.body?.opay === true || req.body?.opayOnly === true
+        : String(req.query?.opay ?? '').toLowerCase() === 'true' ||
+          String(req.query?.opayOnly ?? '').toLowerCase() === 'true';
 
     const result = await monnifyClient.validateBankAccount(
       accountNumber,
-      bankCode
+      bankCode,
+      {opayOnly: opayOnly || !bankCode.trim()}
     );
+
+    const providerSource = result.provider ?? 'monnify';
+
+    console.error('[/api/resolve-account]', {
+      source: providerSource,
+      ...(result.source ? {environment: result.source} : {}),
+      ...(result.requestUrl ? {requestUrl: result.requestUrl} : {}),
+      bankCode,
+      accountNumber,
+      monnifyHttpStatus: result.httpStatus ?? result.status,
+      monnifyResponse: result.rawResponse ?? result,
+    });
 
     res.setHeader('Cache-Control', 'no-store');
     if (!result.ok || !result.data) {
       res.status(result.status).json({
         ok: false,
-        code: result.code ?? 'VALIDATION_FAILED',
+        source: providerSource,
+        ...(result.source ? {environment: result.source} : {}),
+        code: result.code ?? 'MONNIFY_API_ERROR',
+        httpStatus: result.httpStatus ?? result.status,
+        ...(result.responseMessage
+          ? {responseMessage: result.responseMessage}
+          : {}),
+        ...(result.monnifyResponseCode
+          ? {monnifyResponseCode: result.monnifyResponseCode}
+          : {}),
         error: result.error ?? 'Account validation failed.',
       });
       return;
@@ -189,6 +218,8 @@ async function startServer() {
 
     res.status(200).json({
       ok: true,
+      source: providerSource,
+      ...(result.source ? {environment: result.source} : {}),
       accountName: result.data.accountName,
       accountNumber: result.data.accountNumber,
       bankCode: result.data.bankCode,

@@ -23,7 +23,7 @@
 
   html.dark,
   html.dark body {
-    background-color: #090B0E;
+    background-color: #0B0C0E;
     color: #F3F4F6;
     color-scheme: dark;
   }
@@ -38,7 +38,7 @@
 }
 
 html.dark .mint-fade-header {
-  background: linear-gradient(180deg, #0D2E22 0%, #0F1216 100%);
+  background: linear-gradient(180deg, #0D291F 0%, #121315 100%);
 }
 
 /* Custom scrollbar hiding for mobile carousels */
@@ -64,54 +64,54 @@ html.dark .mint-fade-header {
 }
 
 html.dark .receipt-scallop-top {
-  background-image: radial-gradient(circle at 12px 0px, #0F1216 7px, transparent 7.5px);
+  background-image: radial-gradient(circle at 12px 0px, #121315 7px, transparent 7.5px);
 }
 
 html.dark .receipt-scallop-bottom {
-  background-image: radial-gradient(circle at 12px 12px, #0F1216 7px, transparent 7.5px);
+  background-image: radial-gradient(circle at 12px 12px, #121315 7px, transparent 7.5px);
 }
 
 /* App-wide Dark Mode surface, border, and text tokens */
 @layer utilities {
   html.dark .bg-\[\#EAECEF\] {
-    background-color: #090B0E;
+    background-color: #0B0C0E;
   }
 
   html.dark .bg-\[\#F4F5F7\],
   html.dark .bg-\[\#F9FAFB\] {
-    background-color: #0F1216;
+    background-color: #121315;
   }
 
   html.dark .bg-\[\#F4F6F8\],
   html.dark .bg-\[\#EEF1F4\],
   html.dark .bg-\[\#EBEEF2\],
   html.dark .bg-zinc-50 {
-    background-color: #1F242D;
+    background-color: #25282C;
   }
 
   html.dark .bg-white:not(.keep-light) {
-    background-color: #171B21;
+    background-color: #1E2022;
   }
 
   html.dark .bg-white\/95:not(.keep-light) {
-    background-color: rgba(23, 27, 33, 0.95);
+    background-color: rgba(30, 32, 34, 0.95);
   }
 
   html.dark .bg-white\/70:not(.keep-light) {
-    background-color: rgba(23, 27, 33, 0.78);
+    background-color: rgba(30, 32, 34, 0.8);
   }
 
   html.dark .bg-zinc-100,
   html.dark .bg-zinc-200 {
-    background-color: #252B36;
+    background-color: #2A2D31;
   }
 
   html.dark .bg-zinc-300 {
-    background-color: #323A48;
+    background-color: #363A40;
   }
 
   html.dark .bg-\[\#18181B\] {
-    background-color: #00B875;
+    background-color: #1ED794;
   }
 
   html.dark .bg-\[\#E7FBF2\],
@@ -145,8 +145,8 @@ html.dark .receipt-scallop-bottom {
     background-color: rgba(14, 165, 233, 0.15);
   }
 
-  html.dark .text-\[\#111827\],
-  html.dark .text-zinc-800 {
+  html.dark .text-\[\#111827\]:not(.keep-light),
+  html.dark .text-zinc-800:not(.keep-light) {
     color: #F3F4F6;
   }
 

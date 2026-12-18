@@ -71,7 +71,7 @@ function createFakeCanvas() {
   return {fakeCanvas, drawnTexts, fillColors};
 }
 
-test('renderReceiptToCanvas renders light ticket layout by default and dark layout in dark mode', () => {
+test('renderReceiptToCanvas renders clean white ticket layout matching second image', () => {
   const light = createFakeCanvas();
   assert.equal(renderReceiptToCanvas(light.fakeCanvas, sampleTx, {theme: 'light'}), true);
   assert.ok(light.drawnTexts.includes('OPay'));
@@ -80,11 +80,6 @@ test('renderReceiptToCanvas renders light ticket layout by default and dark layo
   assert.ok(light.drawnTexts.includes('MONIE POINT | 5339750342'));
   assert.ok(light.fillColors.includes('#FFFFFF'));
   assert.ok(light.fillColors.includes('#F4F5F7'));
-
-  const dark = createFakeCanvas();
-  assert.equal(renderReceiptToCanvas(dark.fakeCanvas, sampleTx, {theme: 'dark'}), true);
-  assert.ok(dark.fillColors.includes('#171B21'));
-  assert.ok(dark.fillColors.includes('#0F1216'));
 });
 
 test('buildSingleImagePdfBlob generates valid single-page PDF with exact xref offsets', async () => {

@@ -51,7 +51,7 @@ export const MePage: React.FC<MePageProps> = ({
   };
 
   return (
-    <div className="pb-8 bg-[#F4F5F7] text-[#111827] min-h-full">
+    <div className="shrink-0 pb-24 bg-[#F4F5F7] text-[#111827] min-h-full">
       {/* Top Mint Fade Header */}
       <div className="px-3.5 pt-3 pb-3 space-y-3 mint-fade-header">
         <div className="flex items-center justify-end gap-1.5">

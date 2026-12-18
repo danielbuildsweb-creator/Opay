@@ -235,6 +235,7 @@ export default function App() {
         recipientName: paymentDraft.review.recipientName,
         recipientAccount: paymentDraft.review.recipientAccount,
         recipientBank: paymentDraft.review.recipientBank,
+        recipientBankCode: paymentDraft.review.recipientBankCode,
         recipientBankLogo: paymentDraft.review.recipientBankLogo ?? null,
         remark: paymentDraft.remark,
         packageName: paymentDraft.review.packageName,

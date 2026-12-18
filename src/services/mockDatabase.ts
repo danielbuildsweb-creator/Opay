@@ -1,54 +1,10 @@
 import {
   AppNotification,
-  BankDirectoryItem,
   Beneficiary,
   PersistedUserState,
   TransactionRecord,
   VoucherItem,
 } from '../types/opay';
-
-export const NIGERIAN_BANKS: BankDirectoryItem[] = [
-  {code: '50515', name: 'MONIE POINT', shortName: 'Moniepoint', color: '#0357F2', initials: 'M', successRate: 99.4, logo: 'https://nigerianbanks.xyz/logo/moniepoint-mfb-ng.png'},
-  {code: '044', name: 'Access Bank', shortName: 'Access', color: '#E86100', initials: 'A', successRate: 98.2, logo: 'https://nigerianbanks.xyz/logo/access-bank.png'},
-  {code: '058', name: 'GTBank', shortName: 'GTBank', color: '#DD4F05', initials: 'GT', successRate: 99.1, logo: 'https://nigerianbanks.xyz/logo/guaranty-trust-bank.png'},
-  {code: '057', name: 'Zenith Bank', shortName: 'Zenith', color: '#E30613', initials: 'Z', successRate: 97.6, logo: 'https://nigerianbanks.xyz/logo/zenith-bank.png'},
-  {code: '011', name: 'First Bank', shortName: 'FirstBank', color: '#002E5D', initials: 'FB', successRate: 96.4, logo: 'https://nigerianbanks.xyz/logo/first-bank-of-nigeria.png'},
-  {code: '033', name: 'UBA', shortName: 'UBA', color: '#D61E27', initials: 'UBA', successRate: 98.5, logo: 'https://nigerianbanks.xyz/logo/united-bank-for-africa.png'},
-  {code: '999991', name: 'PalmPay', shortName: 'PalmPay', color: '#6E2DFA', initials: 'P', successRate: 99.6, logo: 'https://nigerianbanks.xyz/logo/palmpay.png'},
-  {code: '50211', name: 'Kuda Bank', shortName: 'Kuda', color: '#40196D', initials: 'K', successRate: 99.3, logo: 'https://nigerianbanks.xyz/logo/kuda-bank.png'},
-  {code: '035', name: 'Wema Bank', shortName: 'Wema', color: '#8A1568', initials: 'W', successRate: 97.8, logo: 'https://nigerianbanks.xyz/logo/wema-bank.png'},
-  {code: '070', name: 'Fidelity Bank', shortName: 'Fidelity', color: '#006837', initials: 'FD', successRate: 98.0, logo: 'https://nigerianbanks.xyz/logo/fidelity-bank.png'},
-  {code: '214', name: 'FCMB', shortName: 'FCMB', color: '#5A2D82', initials: 'FC', successRate: 97.1, logo: 'https://nigerianbanks.xyz/logo/first-city-monument-bank.png'},
-  {code: '232', name: 'Sterling Bank', shortName: 'Sterling', color: '#C8102E', initials: 'S', successRate: 96.9, logo: 'https://nigerianbanks.xyz/logo/sterling-bank.png'},
-];
-
-export interface DemoDirectoryAccount {
-  accountNumber: string;
-  bankName: string;
-  accountName: string;
-  isOPay?: boolean;
-}
-
-export const DEMO_ACCOUNT_DIRECTORY: DemoDirectoryAccount[] = [
-  // OPay internal accounts
-  {accountNumber: '8023456789', bankName: 'OPay', accountName: 'CHINONSO BRIGHT OKAFOR', isOPay: true},
-  {accountNumber: '8034567890', bankName: 'OPay', accountName: 'MARY ORIAZOWAEN ATOMON', isOPay: true},
-  {accountNumber: '8114000099', bankName: 'OPay', accountName: 'GLORY EDET EFFIONG', isOPay: true},
-  {accountNumber: '9033655356', bankName: 'OPay', accountName: 'ESTHER IFEOMA MARTINS', isOPay: true},
-  {accountNumber: '8144653772', bankName: 'OPay', accountName: 'OLORUNWA MODUPE TALABI', isOPay: true},
-
-  // External bank accounts
-  {accountNumber: '5339750342', bankName: 'MONIE POINT', accountName: 'APEX MERCHANT ENTERPRISES'},
-  {accountNumber: '5153759578', bankName: 'MONIE POINT', accountName: 'ECJN FOODS SERVICES'},
-  {accountNumber: '8038509033', bankName: 'PalmPay', accountName: 'ERNESTINA TOCHUKWU NDUBOKWU'},
-  {accountNumber: '0123456789', bankName: 'Access Bank', accountName: 'ADEOLA FIKAYO OGUNLEYE'},
-  {accountNumber: '0234567890', bankName: 'GTBank', accountName: 'CHUKWUEMEKA DAVID NWOSU'},
-  {accountNumber: '2011223344', bankName: 'Zenith Bank', accountName: 'FATIMA ZAINAB BELLO'},
-  {accountNumber: '3044556677', bankName: 'First Bank', accountName: 'OLUWASEUN MICHAEL ADEYEMI'},
-  {accountNumber: '2099887766', bankName: 'UBA', accountName: 'AMARA GRACE EZEKIEL'},
-  {accountNumber: '1100223344', bankName: 'Kuda Bank', accountName: 'IBRAHIM MUSA DANJUMA'},
-  // Invalid test account trigger: '0000000000' or '9999999999' always fails lookup
-];
 
 export interface DataPlanItem {
   id: string;
@@ -93,12 +49,6 @@ export const ELECTRICITY_DISCOS = [
   {id: 'phed', name: 'Port Harcourt Electric (PHED)', shortName: 'PHED', state: 'Rivers / South South'},
   {id: 'kedco', name: 'Kano Electric (KEDCO)', shortName: 'KEDCO', state: 'Kano / North'},
 ];
-
-export const DEMO_METERS: Record<string, {customerName: string; address: string}> = {
-  '45012345678': {customerName: 'ADEOLA FIKAYO OGUNLEYE', address: 'Plot 14 Victoria Island Way, Lagos'},
-  '12345678901': {customerName: 'MARY ORIAZOWAEN ATOMON', address: '22 Allen Avenue, Ikeja, Lagos'},
-  '98765432109': {customerName: 'CHINONSO BRIGHT OKAFOR', address: '8 Aminu Kano Crescent, Wuse II, Abuja'},
-};
 
 export interface TVProviderItem {
   id: 'DStv' | 'GOtv' | 'StarTimes';
@@ -145,12 +95,6 @@ export const TV_PROVIDERS: TVProviderItem[] = [
   },
 ];
 
-export const DEMO_SMARTCARDS: Record<string, {customerName: string; currentBouquet: string}> = {
-  '7029182736': {customerName: 'CHINONSO BRIGHT OKAFOR', currentBouquet: 'DStv Compact'},
-  '8012345678': {customerName: 'MARY ORIAZOWAEN ATOMON', currentBouquet: 'GOtv Jolli'},
-  '4123456789': {customerName: 'GLORY EDET EFFIONG', currentBouquet: 'StarTimes Classic'},
-};
-
 export const BETTING_PLATFORMS = [
   {id: 'ilotbet', name: 'iLOTBET', bonus: 'Up to 100% Coupon', color: '#00B86B'},
   {id: 'sportybet', name: 'SportyBet', bonus: 'Instant Zero Fee', color: '#E41827'},
@@ -171,34 +115,11 @@ export function createDefaultUserState(overrides?: {
   faceIdEnabled?: boolean;
 }): PersistedUserState {
   const phone = overrides?.phone ?? '8012345678';
-  const fullName = (overrides?.fullName ?? 'CHINONSO BRIGHT OKAFOR').toUpperCase();
+  const fullName = (overrides?.fullName ?? 'Account Holder').toUpperCase();
   const nickname = overrides?.nickname ?? 'User';
   const nowIso = new Date().toISOString();
 
-  const beneficiaries: Beneficiary[] = [
-    {
-      id: 'ben-opay-1',
-      type: 'opay',
-      accountNumber: '8034567890',
-      accountName: 'MARY ORIAZOWAEN ATOMON',
-      bankName: 'OPay',
-      bankCode: '999992',
-      isFrequent: true,
-      isFavourite: true,
-      lastUsedAt: nowIso,
-    },
-    {
-      id: 'ben-bank-1',
-      type: 'bank',
-      accountNumber: '0123456789',
-      accountName: 'ADEOLA FIKAYO OGUNLEYE',
-      bankName: 'Access Bank',
-      bankCode: '044',
-      isFrequent: true,
-      isFavourite: false,
-      lastUsedAt: nowIso,
-    },
-  ];
+  const beneficiaries: Beneficiary[] = [];
 
   const transactions: TransactionRecord[] = [
     {

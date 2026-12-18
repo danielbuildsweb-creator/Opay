@@ -1,7 +1,9 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Loader2,
   QrCode,
   Search,
   Sparkles,
@@ -12,7 +14,7 @@ import {
 } from 'lucide-react';
 import {Beneficiary, PersistedUserState} from '../types/opay';
 import {formatSpacedAccount, getAmountMagnitudeLabel, normalizeAccountDigits} from '../utils/format';
-import {lookupDemonstrationAccount} from '../services/simulationEngine';
+import {OPayMark} from '../components/OPayLogo';
 import {NumericKeypad} from '../components/NumericKeypad';
 import {PendingPaymentReview} from '../components/PaymentFlowModals';
 
@@ -43,11 +45,58 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
     accountName: string;
   } | null>(null);
 
+  const [opayBankCode, setOpayBankCode] = useState<string | null>(null);
+  const [lookupStatus, setLookupStatus] = useState<
+    'idle' | 'loading' | 'success' | 'error'
+  >('idle');
+  const [resolvedLookup, setResolvedLookup] = useState<{
+    accountNumber: string;
+    accountName: string;
+  } | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const lookupAbortRef = useRef<AbortController | null>(null);
+
   // Amount step state
   const [amountStr, setAmountStr] = useState('');
   const [remark, setRemark] = useState('');
   const [showKeypad, setShowKeypad] = useState(true);
   const [amountError, setAmountError] = useState<string | null>(null);
+
+  // Fetch OPay bank code dynamically discovered from Monnify GET /api/v1/banks
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/banks');
+        const payload = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          source?: string;
+          opayBankCode?: string;
+          banks?: Array<{code: string; name: string}>;
+        } | null;
+        if (!active || !payload?.ok) return;
+
+        if (payload.opayBankCode) {
+          setOpayBankCode(payload.opayBankCode);
+          return;
+        }
+
+        if (Array.isArray(payload.banks)) {
+          const match = payload.banks.find(
+            (b) => typeof b.name === 'string' && b.name.toLowerCase().includes('opay')
+          );
+          if (match?.code) {
+            setOpayBankCode(match.code);
+          }
+        }
+      } catch {
+        // /api/resolve-account can still resolve & cache OPay bank code directly on the backend
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const opayBeneficiaries = useMemo(
     () => userState.beneficiaries.filter((b) => b.type === 'opay'),
@@ -72,12 +121,116 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
   }, [opayBeneficiaries, tab, query]);
 
   const cleanDigits = normalizeAccountDigits(query);
-  const lookup = useMemo(() => {
-    if (cleanDigits.length === 10 && /^\d+$/.test(query.replace(/[\s+]/g, ''))) {
-      return lookupDemonstrationAccount(cleanDigits, 'OPay', userState.beneficiaries);
+  const isAccountLookupReady =
+    cleanDigits.length === 10 && /^[\d+\s-]+$/.test(query.trim());
+
+  useEffect(() => {
+    if (lookupAbortRef.current) {
+      lookupAbortRef.current.abort();
     }
-    return null;
-  }, [cleanDigits, query, userState.beneficiaries]);
+
+    if (!isAccountLookupReady) {
+      setLookupStatus('idle');
+      setResolvedLookup(null);
+      setLookupError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    lookupAbortRef.current = controller;
+
+    setLookupStatus('loading');
+    setResolvedLookup(null);
+    setLookupError(null);
+
+    (async () => {
+      try {
+        const params = new URLSearchParams({accountNumber: cleanDigits});
+        if (opayBankCode) {
+          params.set('bankCode', opayBankCode);
+        } else {
+          params.set('opay', 'true');
+        }
+
+        const res = await fetch(`/api/resolve-account?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const rawText = await res.text().catch(() => '');
+        let payload: {
+          ok?: boolean;
+          code?: string;
+          httpStatus?: number;
+          responseMessage?: string;
+          error?: string;
+          message?: string;
+          accountName?: string;
+          accountNumber?: string;
+          bankCode?: string;
+          data?: {
+            accountName: string;
+            accountNumber: string;
+            bankCode: string;
+          };
+        } | null = null;
+        if (rawText) {
+          try {
+            payload = JSON.parse(rawText);
+          } catch {
+            payload = null;
+          }
+        }
+
+        if (controller.signal.aborted) return;
+
+        const accountName = payload?.accountName ?? payload?.data?.accountName;
+        const resolvedCode = payload?.bankCode ?? payload?.data?.bankCode;
+        if (resolvedCode && !opayBankCode) {
+          setOpayBankCode(resolvedCode);
+        }
+
+        if (res.ok && payload?.ok && accountName) {
+          setResolvedLookup({
+            accountNumber:
+              payload.accountNumber ?? payload.data?.accountNumber ?? cleanDigits,
+            accountName,
+          });
+          setLookupStatus('success');
+          setLookupError(null);
+        } else {
+          setResolvedLookup(null);
+          setLookupStatus('error');
+          if (payload?.code === 'ACCOUNT_NOT_FOUND') {
+            setLookupError('Account not found. This is not a valid OPay account.');
+          } else {
+            const fallbackText =
+              rawText && !rawText.trim().startsWith('<')
+                ? rawText.trim().slice(0, 200)
+                : '';
+            setLookupError(
+              (typeof payload?.error === 'string' && payload.error.trim()) ||
+                (typeof payload?.responseMessage === 'string' &&
+                  payload.responseMessage.trim()) ||
+                (typeof payload?.message === 'string' && payload.message.trim()) ||
+                fallbackText ||
+                `Account lookup failed (HTTP ${payload?.httpStatus ?? res.status}).`
+            );
+          }
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        if (!isAbort) {
+          setResolvedLookup(null);
+          setLookupStatus('error');
+          setLookupError('Network error, try again.');
+        }
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [cleanDigits, isAccountLookupReady, opayBankCode]);
 
   const selectBeneficiary = (b: Beneficiary) => {
     setSelectedRecipient({
@@ -124,6 +277,7 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
         recipientName: selectedRecipient.accountName,
         recipientAccount: selectedRecipient.accountNumber,
         recipientBank: 'OPay',
+        recipientBankCode: opayBankCode ?? undefined,
         amount: numericAmount,
         fee: 0,
         vat: 0,
@@ -158,8 +312,8 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
 
           <div className="px-4 space-y-3.5 pb-4 pt-3">
             <div className="flex items-center gap-3 pt-1">
-              <div className="w-11 h-11 rounded-full bg-[#E7FBF2] text-[#00B875] flex items-center justify-center shrink-0">
-                <User className="w-6 h-6" />
+              <div className="keep-light w-11 h-11 rounded-full bg-white border border-zinc-200/80 flex items-center justify-center shrink-0 shadow-xs">
+                <OPayMark size={28} />
               </div>
               <div>
                 <p className="text-sm font-bold text-[#111827]">
@@ -373,37 +527,59 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
             )}
           </div>
 
-          {lookup && (
+          {lookupStatus === 'loading' && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 ${
-                lookup.found
-                  ? 'bg-[#E7FBF2] text-[#008A54]'
-                  : 'bg-rose-50 text-rose-700'
-              }`}
+              role="status"
+              aria-live="polite"
+              className="rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold bg-[#F4F5F7] text-zinc-700"
             >
-              <div className="flex items-center gap-2">
-                {lookup.found && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-                <span className="font-bold">
-                  {lookup.found ? lookup.accountName : lookup.error}
-                </span>
-              </div>
-              {lookup.found && lookup.accountName && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedRecipient({
-                      accountNumber: lookup.accountNumber,
-                      accountName: lookup.accountName!,
-                    });
-                    setStep('amount');
-                  }}
-                  className="rounded-full bg-[#00B875] text-white font-extrabold px-3 py-1 text-xs shrink-0"
-                >
-                  Next
-                </button>
-              )}
+              <Loader2 className="w-4 h-4 animate-spin text-[#00B875] shrink-0" />
+              <span>Verifying OPay account...</span>
             </div>
           )}
+
+          {lookupStatus === 'success' && resolvedLookup && (
+            <div className="rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2.5 bg-[#E7FBF2] text-[#008A54]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="keep-light w-6 h-6 rounded-full bg-white border border-emerald-200 flex items-center justify-center shrink-0">
+                  <OPayMark size={16} />
+                </span>
+                <span className="font-bold truncate">
+                  {resolvedLookup.accountName}
+                </span>
+              </div>
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#00B875]" />
+            </div>
+          )}
+
+          {lookupStatus === 'error' && lookupError && (
+            <div
+              role="alert"
+              className="rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2 bg-rose-50 text-rose-700 font-bold"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{lookupError}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={lookupStatus !== 'success' || !resolvedLookup?.accountName}
+            onClick={() => {
+              if (!resolvedLookup) return;
+              setSelectedRecipient({
+                accountNumber: resolvedLookup.accountNumber,
+                accountName: resolvedLookup.accountName,
+              });
+              setAmountStr('');
+              setRemark('');
+              setAmountError(null);
+              setStep('amount');
+            }}
+            className="w-full h-11 rounded-full bg-[#00B875] disabled:bg-[#A7E5CE] text-white font-extrabold text-sm transition"
+          >
+            Next
+          </button>
         </div>
 
         {/* Suggested Recipient */}

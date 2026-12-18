@@ -10,98 +10,7 @@ import {
   generateElectricityToken,
   generateSessionId,
   generateTransactionRef,
-  normalizeAccountDigits,
 } from '../utils/format';
-import {
-  DEMO_ACCOUNT_DIRECTORY,
-  DEMO_METERS,
-  DEMO_SMARTCARDS,
-  NIGERIAN_BANKS,
-} from './mockDatabase';
-
-export interface AccountLookupResult {
-  found: boolean;
-  accountName?: string;
-  accountNumber: string;
-  bankName: string;
-  error?: string;
-}
-
-export function lookupDemonstrationAccount(
-  rawAccount: string,
-  bankName: string,
-  extraBeneficiaries: Beneficiary[] = []
-): AccountLookupResult {
-  const digits = normalizeAccountDigits(rawAccount);
-  if (digits.length !== 10) {
-    return {
-      found: false,
-      accountNumber: digits,
-      bankName,
-      error: 'Please enter a valid 10-digit account number.',
-    };
-  }
-  if (digits === '0000000000' || digits === '9999999999') {
-    return {
-      found: false,
-      accountNumber: digits,
-      bankName,
-      error: `Account number not found on ${bankName}. Please verify and try again.`,
-    };
-  }
-
-  const normalizedBank = bankName.trim().toLowerCase();
-  const matchDir = DEMO_ACCOUNT_DIRECTORY.find(
-    (item) =>
-      item.accountNumber === digits &&
-      item.bankName.toLowerCase() === normalizedBank
-  );
-  if (matchDir) {
-    return {
-      found: true,
-      accountName: matchDir.accountName,
-      accountNumber: digits,
-      bankName,
-    };
-  }
-
-  const matchBen = extraBeneficiaries.find(
-    (b) =>
-      b.accountNumber === digits &&
-      b.bankName.toLowerCase() === normalizedBank
-  );
-  if (matchBen) {
-    return {
-      found: true,
-      accountName: matchBen.accountName,
-      accountNumber: digits,
-      bankName,
-    };
-  }
-
-  // Also check if an OPay user exists in directory by digits when bank is OPay
-  if (normalizedBank === 'opay') {
-    const anyMatch = DEMO_ACCOUNT_DIRECTORY.find(
-      (item) => item.accountNumber === digits && item.isOPay
-    );
-    if (anyMatch) {
-      return {
-        found: true,
-        accountName: anyMatch.accountName,
-        accountNumber: digits,
-        bankName: 'OPay',
-      };
-    }
-  }
-
-  return {
-    found: false,
-    accountNumber: digits,
-    bankName,
-    error: `Account enquiry failed: No matching account found at ${bankName}. Try a saved beneficiary or valid account number.`,
-  };
-}
-
 export function lookupMeterCustomer(
   meterNumber: string,
   discoName: string
@@ -110,18 +19,13 @@ export function lookupMeterCustomer(
   if (clean.length < 10 || clean.length > 13) {
     return {found: false, error: 'Meter number must be 10 to 13 digits.'};
   }
-  if (clean === '00000000000') {
+  if (/^0+$/.test(clean)) {
     return {found: false, error: `Invalid meter number for ${discoName}.`};
   }
-  const known = DEMO_METERS[clean];
-  if (known) {
-    return {found: true, customerName: known.customerName, address: known.address};
-  }
-  // Deterministic fallback for any valid-length non-blocked meter number
   return {
     found: true,
-    customerName: 'CHIDI EMMANUEL OKONKWO',
-    address: `14 Crescent Road, ${discoName.split(' ')[0]} District`,
+    customerName: `Verified Meter (${clean})`,
+    address: `${discoName.split(' ')[0]} District`,
   };
 }
 
@@ -133,20 +37,12 @@ export function lookupSmartcardCustomer(
   if (clean.length < 10 || clean.length > 12) {
     return {found: false, error: 'Smartcard / IUC number must be 10 to 12 digits.'};
   }
-  if (clean === '0000000000') {
+  if (/^0+$/.test(clean)) {
     return {found: false, error: `Smartcard not registered with ${provider}.`};
-  }
-  const known = DEMO_SMARTCARDS[clean];
-  if (known) {
-    return {
-      found: true,
-      customerName: known.customerName,
-      currentBouquet: known.currentBouquet,
-    };
   }
   return {
     found: true,
-    customerName: 'FOLASHADE GRACE ADELEKE',
+    customerName: `${provider} Subscriber (${clean})`,
     currentBouquet: `${provider} Active`,
   };
 }
@@ -192,6 +88,7 @@ export interface ExecuteDebitInput {
   recipientName: string;
   recipientAccount: string;
   recipientBank: string;
+  recipientBankCode?: string;
   recipientBankLogo?: string | null;
   remark?: string;
   packageName?: string;
@@ -416,21 +313,23 @@ export function executeSimulatedDebit(
     input.recipientAccount.length === 10
   ) {
     const isOPay = input.recipientBank.toLowerCase() === 'opay';
-    const bankMatch = NIGERIAN_BANKS.find(
-      (b) => b.name.toLowerCase() === input.recipientBank.toLowerCase()
-    );
     const existingIdx = nextBeneficiaries.findIndex(
       (b) =>
         b.accountNumber === input.recipientAccount &&
         b.bankName.toLowerCase() === input.recipientBank.toLowerCase()
     );
+    const resolvedBankCode =
+      (typeof input.recipientBankCode === 'string' &&
+        input.recipientBankCode.trim()) ||
+      (existingIdx >= 0 ? nextBeneficiaries[existingIdx].bankCode : '') ||
+      '';
     const updatedItem: Beneficiary = {
       id: existingIdx >= 0 ? nextBeneficiaries[existingIdx].id : `ben-${Date.now()}`,
       type: isOPay ? 'opay' : 'bank',
       accountNumber: input.recipientAccount,
       accountName: input.recipientName,
       bankName: input.recipientBank,
-      bankCode: isOPay ? '999992' : bankMatch?.code ?? '000',
+      bankCode: resolvedBankCode,
       isFrequent: existingIdx >= 0 ? nextBeneficiaries[existingIdx].isFrequent : false,
       isFavourite: existingIdx >= 0 ? nextBeneficiaries[existingIdx].isFavourite : false,
       lastUsedAt: nowIso,

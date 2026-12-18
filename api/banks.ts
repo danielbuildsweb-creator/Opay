@@ -44,8 +44,10 @@ export default async function handler(
     const result = await monnifyClient.getBanks();
     sendJson(res, result.status, {
       ok: result.ok,
-      source: result.source ?? 'catalog',
+      ...(result.source ? {source: result.source} : {}),
       banks: result.data ?? [],
+      ...(result.opayBankCode ? {opayBankCode: result.opayBankCode} : {}),
+      ...(result.opayBankName ? {opayBankName: result.opayBankName} : {}),
       ...(result.code ? {code: result.code} : {}),
       ...(result.error ? {error: result.error} : {}),
     });

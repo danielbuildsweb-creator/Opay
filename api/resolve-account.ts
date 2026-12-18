@@ -95,6 +95,9 @@ export default async function handler(
   try {
     let accountNumber = getQueryValue(req, 'accountNumber');
     let bankCode = getQueryValue(req, 'bankCode');
+    let opayOnly =
+      getQueryValue(req, 'opay').toLowerCase() === 'true' ||
+      getQueryValue(req, 'opayOnly').toLowerCase() === 'true';
 
     if (req.method === 'POST') {
       const body = await readJsonBody(req);
@@ -104,17 +107,48 @@ export default async function handler(
       if (typeof body.bankCode === 'string' || typeof body.bankCode === 'number') {
         bankCode = String(body.bankCode);
       }
+      if (body.opay === true || body.opayOnly === true) {
+        opayOnly = true;
+      }
     }
+
+    console.log('[/api/resolve-account request]', {
+      bankCode,
+      accountNumber,
+      opayOnly,
+    });
 
     const result = await monnifyClient.validateBankAccount(
       accountNumber,
-      bankCode
+      bankCode,
+      {opayOnly: opayOnly || !bankCode.trim()}
     );
+
+    const providerSource = result.provider ?? 'monnify';
+
+    console.error('[/api/resolve-account response]', {
+      source: providerSource,
+      ...(result.source ? {environment: result.source} : {}),
+      ...(result.requestUrl ? {requestUrl: result.requestUrl} : {}),
+      bankCode,
+      accountNumber,
+      monnifyHttpStatus: result.httpStatus ?? result.status,
+      monnifyResponse: result.rawResponse ?? result,
+    });
 
     if (!result.ok || !result.data) {
       sendJson(res, result.status, {
         ok: false,
-        code: result.code ?? 'VALIDATION_FAILED',
+        source: providerSource,
+        ...(result.source ? {environment: result.source} : {}),
+        code: result.code ?? 'MONNIFY_API_ERROR',
+        httpStatus: result.httpStatus ?? result.status,
+        ...(result.responseMessage
+          ? {responseMessage: result.responseMessage}
+          : {}),
+        ...(result.monnifyResponseCode
+          ? {monnifyResponseCode: result.monnifyResponseCode}
+          : {}),
         error: result.error ?? 'Account validation failed.',
       });
       return;
@@ -122,6 +156,8 @@ export default async function handler(
 
     sendJson(res, 200, {
       ok: true,
+      source: providerSource,
+      ...(result.source ? {environment: result.source} : {}),
       accountName: result.data.accountName,
       accountNumber: result.data.accountNumber,
       bankCode: result.data.bankCode,

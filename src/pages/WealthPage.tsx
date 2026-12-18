@@ -38,7 +38,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
   const hide = userState.settings.hideBalance;
 
   return (
-    <div className="px-3.5 pt-3 pb-6 space-y-3.5 bg-[#F4F5F7] text-[#111827] min-h-full">
+    <div className="shrink-0 px-3.5 pt-3 pb-24 space-y-3.5 bg-[#F4F5F7] text-[#111827] min-h-full">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-extrabold text-[#111827]">Wealth</h1>
         <button

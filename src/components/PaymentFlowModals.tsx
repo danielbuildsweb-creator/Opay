@@ -24,6 +24,7 @@ export interface PendingPaymentReview {
   recipientName: string;
   recipientAccount: string;
   recipientBank: string;
+  recipientBankCode?: string;
   recipientBankLogo?: string | null;
   amount: number;
   fee: number;

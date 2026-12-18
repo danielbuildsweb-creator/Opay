@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -6,13 +6,13 @@ import {
   CheckCircle2,
   ChevronRight,
   Loader2,
+  RefreshCw,
   Search,
   Sparkles,
   Star,
   X,
 } from 'lucide-react';
 import {BankDirectoryItem, Beneficiary, PersistedUserState} from '../types/opay';
-import {NIGERIAN_BANKS} from '../services/mockDatabase';
 import {calculateBankTransferFees} from '../services/simulationEngine';
 import {formatNaira, getAmountMagnitudeLabel, normalizeAccountDigits} from '../utils/format';
 import {BankAvatarBadge} from '../components/OPayLogo';
@@ -40,10 +40,12 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
   onConfirmPayment,
 }) => {
   const [step, setStep] = useState<'recipient' | 'amount'>('recipient');
-  const [banks, setBanks] = useState<BankDirectoryItem[]>(NIGERIAN_BANKS);
+  const [banks, setBanks] = useState<BankDirectoryItem[]>([]);
+  const [banksLoading, setBanksLoading] = useState(true);
+  const [banksError, setBanksError] = useState<string | null>(null);
   const [accountInput, setAccountInput] = useState('');
-  const [selectedBank, setSelectedBank] = useState<BankDirectoryItem>(
-    NIGERIAN_BANKS[0]
+  const [selectedBank, setSelectedBank] = useState<BankDirectoryItem | null>(
+    null
   );
   const [showBankPicker, setShowBankPicker] = useState(false);
   const [bankSearch, setBankSearch] = useState('');
@@ -59,6 +61,11 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
     bankName: string;
   } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupErrorMeta, setLookupErrorMeta] = useState<{
+    code?: string;
+    httpStatus?: number;
+    responseMessage?: string;
+  } | null>(null);
   const lookupAbortRef = useRef<AbortController | null>(null);
 
   const [tab, setTab] = useState<'recents' | 'favourites'>('recents');
@@ -70,6 +77,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
     accountNumber: string;
     accountName: string;
     bankName: string;
+    bankCode?: string;
   } | null>(null);
 
   // Amount step
@@ -79,66 +87,79 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [amountError, setAmountError] = useState<string | null>(null);
 
-  // Load bank list from /api/banks (Monnify /api/v1/banks)
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await fetch('/api/banks');
-        const payload = (await res.json().catch(() => null)) as {
-          ok?: boolean;
-          banks?: Array<{code: string; name: string; logo?: string | null}>;
-        } | null;
-        if (!active || !payload?.banks?.length) return;
+  // Load bank list strictly from /api/banks (Monnify /api/v1/banks) — never use hardcoded bank lists
+  const loadBanks = useCallback(async () => {
+    setBanksLoading(true);
+    setBanksError(null);
+    try {
+      const res = await fetch('/api/banks');
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        banks?: Array<{code: string; name: string; logo?: string | null}>;
+      } | null;
 
-        const merged: BankDirectoryItem[] = payload.banks.map((b) => {
-          const existing = NIGERIAN_BANKS.find(
-            (n) =>
-              n.code === b.code ||
-              n.name.toLowerCase() === b.name.toLowerCase()
-          );
-          if (existing) {
-            return {
-              ...existing,
-              code: b.code,
-              name: b.name,
-              logo:
-                b.logo ??
-                existing.logo ??
-                resolveKnownBankLogo(b.name, b.code) ??
-                null,
-            };
-          }
-          const initials = b.name
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((w) => w[0]?.toUpperCase() ?? '')
-            .join('');
-          return {
-            code: b.code,
-            name: b.name,
-            shortName: b.name,
-            color: '#00B86B',
-            initials: initials || 'BK',
-            successRate: 98.5,
-            logo: b.logo ?? resolveKnownBankLogo(b.name, b.code) ?? null,
-          };
-        });
-
-        setBanks(merged);
-        setSelectedBank((prev) => {
-          const match = merged.find((m) => m.code === prev.code);
-          return match ?? merged[0];
-        });
-      } catch {
-        // Keep fallback bank list if offline
+      if (!res.ok || !payload?.ok || !Array.isArray(payload.banks) || payload.banks.length === 0) {
+        setBanks([]);
+        setSelectedBank(null);
+        setBanksError(
+          payload?.error || `Unable to load bank list from Monnify (HTTP ${res.status}).`
+        );
+        return;
       }
-    })();
-    return () => {
-      active = false;
-    };
+
+      const palette = [
+        '#0357F2',
+        '#E86100',
+        '#DD4F05',
+        '#E30613',
+        '#002E5D',
+        '#00B86B',
+        '#6E2DFA',
+        '#40196D',
+      ];
+
+      const merged: BankDirectoryItem[] = payload.banks.map((b, idx) => {
+        const initials = b.name
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase() ?? '')
+          .join('');
+        return {
+          code: b.code,
+          name: b.name,
+          shortName: b.name,
+          color: palette[idx % palette.length],
+          initials: initials || 'BK',
+          successRate: 98.5,
+          logo: b.logo ?? resolveKnownBankLogo(b.name, b.code) ?? null,
+        };
+      });
+
+      setBanks(merged);
+      setSelectedBank((prev) => {
+        if (prev) {
+          const match = merged.find((m) => m.code === prev.code);
+          if (match) return match;
+        }
+        return (
+          merged.find((m) => /moniepoint\s*microfinance/i.test(m.name)) ??
+          merged[0]
+        );
+      });
+    } catch {
+      setBanks([]);
+      setSelectedBank(null);
+      setBanksError('Network error while loading bank list from Monnify.');
+    } finally {
+      setBanksLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadBanks();
+  }, [loadBanks]);
 
   const cleanAccount = normalizeAccountDigits(accountInput);
 
@@ -152,6 +173,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
       setLookupStatus('idle');
       setResolvedLookup(null);
       setLookupError(null);
+      setLookupErrorMeta(null);
       return;
     }
 
@@ -161,6 +183,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
     setLookupStatus('loading');
     setResolvedLookup(null);
     setLookupError(null);
+    setLookupErrorMeta(null);
 
     (async () => {
       try {
@@ -175,6 +198,8 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
         let payload: {
           ok?: boolean;
           code?: string;
+          httpStatus?: number;
+          responseMessage?: string;
           error?: string;
           message?: string;
           accountName?: string;
@@ -224,6 +249,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
           });
           setLookupStatus('success');
           setLookupError(null);
+          setLookupErrorMeta(null);
         } else {
           setResolvedLookup(null);
           setLookupStatus('error');
@@ -233,10 +259,17 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
               : '';
           const realError =
             (typeof payload?.error === 'string' && payload.error.trim()) ||
+            (typeof payload?.responseMessage === 'string' &&
+              payload.responseMessage.trim()) ||
             (typeof payload?.message === 'string' && payload.message.trim()) ||
             fallbackText ||
             `Account lookup failed (HTTP ${res.status}).`;
           setLookupError(realError);
+          setLookupErrorMeta({
+            code: payload?.code,
+            httpStatus: payload?.httpStatus ?? res.status,
+            responseMessage: payload?.responseMessage,
+          });
         }
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -244,7 +277,8 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
         if (!isAbort) {
           setResolvedLookup(null);
           setLookupStatus('error');
-          setLookupError('Network failure. Please check your connection and try again.');
+          setLookupError('Network error, try again.');
+          setLookupErrorMeta({code: 'MONNIFY_NETWORK_ERROR'});
         }
       }
     })();
@@ -252,7 +286,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
     return () => {
       controller.abort();
     };
-  }, [cleanAccount, selectedBank?.code, selectedBank?.name]);
+  }, [cleanAccount, selectedBank?.code, selectedBank?.name, banks]);
 
   const bankBeneficiaries = useMemo(
     () => userState.beneficiaries.filter((b) => b.type === 'bank'),
@@ -290,12 +324,15 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
   };
 
   const selectBeneficiary = (b: Beneficiary) => {
-    const bankMatch = findBankMatch(b.bankCode, b.bankName) ?? banks[0];
-    setSelectedBank(bankMatch);
+    const bankMatch = findBankMatch(b.bankCode, b.bankName) ?? banks[0] ?? null;
+    if (bankMatch) {
+      setSelectedBank(bankMatch);
+    }
     setVerifiedRecipient({
       accountNumber: b.accountNumber,
       accountName: b.accountName,
       bankName: b.bankName,
+      bankCode: bankMatch?.code ?? b.bankCode,
     });
     setAmountStr('');
     setRemark('');
@@ -309,11 +346,12 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
     const resolvedBankName =
       rawBank && rawBank.toLowerCase() !== 'verified bank'
         ? rawBank
-        : selectedBank.name;
+        : selectedBank?.name ?? 'Verified Bank';
     setVerifiedRecipient({
       accountNumber: resolvedLookup.accountNumber,
       accountName: resolvedLookup.accountName,
       bankName: resolvedBankName,
+      bankCode: resolvedLookup.bankCode,
     });
     setAmountStr('');
     setRemark('');
@@ -355,8 +393,8 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
       return;
     }
     const matchedBankLogo =
-      findBankMatch(selectedBank.code, verifiedRecipient.bankName)?.logo ??
-      selectedBank.logo ??
+      findBankMatch(verifiedRecipient.bankCode ?? selectedBank?.code, verifiedRecipient.bankName)?.logo ??
+      selectedBank?.logo ??
       null;
     onConfirmPayment(
       {
@@ -364,6 +402,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
         recipientName: verifiedRecipient.accountName,
         recipientAccount: verifiedRecipient.accountNumber,
         recipientBank: verifiedRecipient.bankName,
+        recipientBankCode: verifiedRecipient.bankCode ?? selectedBank?.code,
         recipientBankLogo: matchedBankLogo,
         amount: numericAmount,
         fee: feeBreakdown.fee,
@@ -397,8 +436,8 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
               <BankAvatarBadge
                 bankName={verifiedRecipient.bankName}
                 logo={
-                  findBankMatch(selectedBank.code, verifiedRecipient.bankName)
-                    ?.logo ?? selectedBank.logo
+                  findBankMatch(verifiedRecipient.bankCode ?? selectedBank?.code, verifiedRecipient.bankName)
+                    ?.logo ?? selectedBank?.logo
                 }
                 singleLetterFallback
                 size={42}
@@ -611,23 +650,62 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
             type="button"
             aria-label="Select Bank"
             aria-expanded={showBankPicker}
-            onClick={() => setShowBankPicker(true)}
+            onClick={() => {
+              if (banks.length > 0) {
+                setShowBankPicker(true);
+              } else {
+                void loadBanks();
+              }
+            }}
             className="w-full flex items-center justify-between py-2 border-b border-zinc-100 text-left"
           >
-            <div className="flex items-center gap-2.5">
-              <BankAvatarBadge
-                bankName={selectedBank.name}
-                logo={selectedBank.logo}
-                color={selectedBank.color}
-                singleLetterFallback
-                size={28}
-              />
-              <span className="text-sm font-semibold text-[#111827]">
-                {selectedBank.name}
+            {banksLoading ? (
+              <div className="flex items-center gap-2.5 text-zinc-500">
+                <Loader2 className="w-4 h-4 animate-spin text-[#00B875]" />
+                <span className="text-sm font-medium">
+                  Loading banks from Monnify...
+                </span>
+              </div>
+            ) : selectedBank ? (
+              <div className="flex items-center gap-2.5">
+                <BankAvatarBadge
+                  bankName={selectedBank.name}
+                  logo={selectedBank.logo}
+                  color={selectedBank.color}
+                  singleLetterFallback
+                  size={28}
+                />
+                <span className="text-sm font-semibold text-[#111827]">
+                  {selectedBank.name}
+                </span>
+              </div>
+            ) : (
+              <span className="text-sm font-semibold text-zinc-500">
+                Select Bank
               </span>
-            </div>
+            )}
             <ChevronRight className="w-4 h-4 text-zinc-400" />
           </button>
+
+          {banksError && (
+            <div
+              role="alert"
+              className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold bg-rose-50 text-rose-700"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span className="truncate">{banksError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadBanks()}
+                className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 border border-rose-200"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Retry
+              </button>
+            </div>
+          )}
 
           {lookupStatus === 'loading' && (
             <div
@@ -643,17 +721,17 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
           {lookupStatus === 'success' && resolvedLookup && (() => {
             const matchedResolvedBank = findBankMatch(
               resolvedLookup.bankCode,
-              resolvedLookup.bankName || selectedBank.name
+              resolvedLookup.bankName || selectedBank?.name
             );
             const resolvedBankDisplay =
-              resolvedLookup.bankName || selectedBank.name;
+              resolvedLookup.bankName || selectedBank?.name || 'Verified Bank';
             return (
               <div className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs font-bold bg-[#E7FBF2] text-[#008A54]">
                 <div className="flex items-center gap-2 min-w-0">
                   <BankAvatarBadge
                     bankName={resolvedBankDisplay}
-                    logo={matchedResolvedBank?.logo ?? selectedBank.logo}
-                    color={matchedResolvedBank?.color ?? selectedBank.color}
+                    logo={matchedResolvedBank?.logo ?? selectedBank?.logo}
+                    color={matchedResolvedBank?.color ?? selectedBank?.color}
                     singleLetterFallback
                     size={24}
                   />
@@ -669,10 +747,18 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
           {lookupStatus === 'error' && lookupError && (
             <div
               role="alert"
-              className="rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold bg-rose-50 text-rose-700"
+              className="rounded-xl px-3.5 py-2.5 flex items-start gap-2 text-xs font-bold bg-rose-50 text-rose-700"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{lookupError}</span>
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p>{lookupError}</p>
+                {lookupErrorMeta?.code && lookupErrorMeta.code !== 'ACCOUNT_NOT_FOUND' && (
+                  <p className="mt-0.5 text-[10px] font-semibold text-rose-600/90">
+                    {lookupErrorMeta.code}
+                    {lookupErrorMeta.httpStatus ? ` • HTTP ${lookupErrorMeta.httpStatus}` : ''}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
@@ -936,26 +1022,32 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
               </button>
             </div>
             <div className="overflow-y-auto divide-y divide-zinc-100">
-              {NIGERIAN_BANKS.map((bank) => (
-                <div
-                  key={bank.code}
-                  className="py-2.5 flex items-center justify-between text-sm"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <BankAvatarBadge
-                      bankName={bank.name}
-                      logo={findBankMatch(bank.code, bank.name)?.logo}
-                      color={bank.color}
-                      singleLetterFallback
-                      size={28}
-                    />
-                    <span>{bank.name}</span>
+              {banks.length === 0 ? (
+                <p className="py-6 text-center text-xs text-zinc-500">
+                  {banksLoading ? 'Loading Monnify banks...' : 'Bank list unavailable.'}
+                </p>
+              ) : (
+                banks.map((bank) => (
+                  <div
+                    key={`${bank.code}-${bank.name}`}
+                    className="py-2.5 flex items-center justify-between text-sm"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <BankAvatarBadge
+                        bankName={bank.name}
+                        logo={bank.logo}
+                        color={bank.color}
+                        singleLetterFallback
+                        size={28}
+                      />
+                      <span>{bank.name}</span>
+                    </div>
+                    <span className="text-xs font-bold text-[#00B875] tabular-nums">
+                      {bank.successRate}% Stable
+                    </span>
                   </div>
-                  <span className="text-xs font-bold text-[#00B875] tabular-nums">
-                    {bank.successRate}% Stable
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>

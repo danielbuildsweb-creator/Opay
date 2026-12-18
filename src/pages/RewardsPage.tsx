@@ -76,7 +76,7 @@ export const RewardsPage: React.FC<RewardsPageProps> = ({
   ];
 
   return (
-    <div className="pb-6 bg-[#F4F5F7] text-[#111827] min-h-full">
+    <div className="shrink-0 pb-24 bg-[#F4F5F7] text-[#111827] min-h-full">
       {/* Top Mint-to-Light Gradient Header */}
       <div className="px-4 pt-4 pb-5 mint-fade-header">
         <div className="flex items-center justify-between">

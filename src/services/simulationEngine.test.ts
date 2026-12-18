@@ -8,24 +8,9 @@ import {
   executeSimulatedCredit,
   executeSimulatedDebit,
   getAvailableBalance,
-  lookupDemonstrationAccount,
   lookupMeterCustomer,
   lookupSmartcardCustomer,
 } from './simulationEngine';
-
-test('lookupDemonstrationAccount returns consistent results and handles invalid accounts', () => {
-  const valid = lookupDemonstrationAccount('8023456789', 'OPay');
-  assert.equal(valid.found, true);
-  assert.equal(valid.accountName, 'CHINONSO BRIGHT OKAFOR');
-
-  const accessValid = lookupDemonstrationAccount('0123456789', 'Access Bank');
-  assert.equal(accessValid.found, true);
-  assert.equal(accessValid.accountName, 'ADEOLA FIKAYO OGUNLEYE');
-
-  const invalid = lookupDemonstrationAccount('0000000000', 'Access Bank');
-  assert.equal(invalid.found, false);
-  assert.ok(invalid.error);
-});
 
 test('calculateBankTransferFees honors free transfers and calculates fee + VAT when exhausted', () => {
   assert.deepEqual(calculateBankTransferFees(true, 0, 5000), {

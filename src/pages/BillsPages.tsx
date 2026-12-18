@@ -838,7 +838,9 @@ export const BillsPages: React.FC<BillsPageProps> = ({
                   onConfirmPayment(
                     {
                       title: 'OPay QR Merchant Pay',
-                      recipientName: 'ECJN FOODS Services - SoEasy',
+                      recipientName: qrMerchantCode
+                        ? `QR Merchant (${qrMerchantCode})`
+                        : 'QR Merchant',
                       recipientAccount: qrMerchantCode,
                       recipientBank: 'OPay QR Merchant',
                       amount: amtNum,
