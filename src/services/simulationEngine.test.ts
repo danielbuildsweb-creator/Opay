@@ -8,6 +8,7 @@ import {
   executeSimulatedCredit,
   executeSimulatedDebit,
   getAvailableBalance,
+  getDailyEarnedAmount,
   lookupMeterCustomer,
   lookupSmartcardCustomer,
 } from './simulationEngine';
@@ -137,3 +138,18 @@ test('electricity token, credit top-up, and savings moves maintain consistent ba
   const credited = executeSimulatedCredit(savRes.nextState, 5000);
   assert.equal(getAvailableBalance(credited), 12000);
 });
+
+test('getDailyEarnedAmount computes realistic non-zero earnings when balance exists', () => {
+  const user = createDefaultUserState();
+  assert.equal(getDailyEarnedAmount(user), 4.11);
+
+  user.balances.owealth = 200;
+  assert.equal(getDailyEarnedAmount(user), 0.08);
+
+  user.balances.owealth = 10;
+  assert.equal(getDailyEarnedAmount(user), 0.01);
+
+  user.balances.owealth = 0;
+  assert.equal(getDailyEarnedAmount(user), 0);
+});
+

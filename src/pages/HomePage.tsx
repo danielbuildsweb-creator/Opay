@@ -12,7 +12,10 @@ import {
 } from 'lucide-react';
 import {MainTab, PersistedUserState, SubRoute, TransactionRecord} from '../types/opay';
 import {formatNaira} from '../utils/format';
-import {getAvailableBalance} from '../services/simulationEngine';
+import {
+  getAvailableBalance,
+  getDailyEarnedAmount,
+} from '../services/simulationEngine';
 import {OPayMark} from '../components/OPayLogo';
 
 interface HomePageProps {
@@ -321,6 +324,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigateSub,
 }) => {
   const available = getAvailableBalance(userState);
+  const earnedToday = getDailyEarnedAmount(userState);
   const unreadCount = userState.notifications.filter((n) => !n.read).length;
   const latestTx = userState.transactions[0];
   const hide = userState.settings.hideBalance;
@@ -461,11 +465,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <p className="mt-2 text-xs text-[#0D1613]/75 tabular-nums">
             Earned{' '}
             <strong className="font-bold text-[#0D1613]">
-              {hide
-                ? '****'
-                : userState.balances.earnedToday > 0
-                  ? `+${formatNaira(userState.balances.earnedToday)}`
-                  : 'Updating earnings...'}
+              {hide ? '****' : `+${formatNaira(earnedToday)}`}
             </strong>
           </p>
         </div>

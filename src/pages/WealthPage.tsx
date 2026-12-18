@@ -15,7 +15,10 @@ import {
 } from 'lucide-react';
 import {PersistedUserState, SubRoute} from '../types/opay';
 import {formatNaira} from '../utils/format';
-import {getTotalWealthBalance} from '../services/simulationEngine';
+import {
+  getDailyEarnedAmount,
+  getTotalWealthBalance,
+} from '../services/simulationEngine';
 
 interface WealthPageProps {
   userState: PersistedUserState;
@@ -35,6 +38,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [voucherClaimed, setVoucherClaimed] = useState(false);
   const totalWealth = getTotalWealthBalance(userState);
+  const earnedToday = getDailyEarnedAmount(userState);
   const hide = userState.settings.hideBalance;
 
   return (
@@ -79,7 +83,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
               className="text-base font-extrabold inline-flex items-center gap-0.5 tabular-nums"
             >
               <span>
-                {hide ? '****' : `+${formatNaira(userState.balances.earnedToday)}`}
+                {hide ? '****' : `+${formatNaira(earnedToday)}`}
               </span>
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -104,7 +108,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                   {hide ? '****' : formatNaira(userState.balances.owealth)}
                 </span>
                 <span className="ml-2 text-xs font-semibold text-[#00B875]">
-                  +{formatNaira(userState.balances.earnedToday)}
+                  +{formatNaira(earnedToday)}
                 </span>
               </div>
             </div>

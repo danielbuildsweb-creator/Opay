@@ -75,6 +75,21 @@ export function getTotalWealthBalance(state: PersistedUserState): number {
   );
 }
 
+export function getDailyEarnedAmount(state: PersistedUserState): number {
+  const b = state.balances;
+  if (b.earnedToday > 0) {
+    return Number(b.earnedToday.toFixed(2));
+  }
+  const savings = b.targets + b.safeBox + b.fixed + b.spendAndSave;
+  const totalInterestBearing = b.owealth + b.wallet + savings;
+  if (totalInterestBearing <= 0) {
+    return 0;
+  }
+  const dailyYield =
+    (b.owealth * 0.15 + b.wallet * 0.05 + savings * 0.18) / 365;
+  return Math.max(0.01, Number(dailyYield.toFixed(2)));
+}
+
 export interface ExecuteDebitInput {
   idempotencyKey: string;
   pinAttempt: string;

@@ -7,28 +7,50 @@ export interface BiometricPlatformInfo {
   label: string;
   enrollButtonLabel: string;
   loginButtonLabel: string;
+  paymentButtonLabel: string;
   promptSubtitle: string;
+  setupDescription: string;
 }
 
-export function detectBiometricPlatform(): BiometricPlatformInfo {
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
-  const platform =
-    typeof navigator !== 'undefined' ? navigator.platform || '' : '';
-  const maxTouchPoints =
-    typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0;
+export interface BiometricDetectInput {
+  userAgent?: string;
+  platform?: string;
+  maxTouchPoints?: number;
+  userAgentDataPlatform?: string;
+}
 
+export function detectBiometricPlatform(
+  overrides?: BiometricDetectInput
+): BiometricPlatformInfo {
+  const nav =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & {userAgentData?: {platform?: string}})
+      : undefined;
+
+  const ua = overrides?.userAgent ?? nav?.userAgent ?? '';
+  const platform = overrides?.platform ?? nav?.platform ?? '';
+  const maxTouchPoints = overrides?.maxTouchPoints ?? nav?.maxTouchPoints ?? 0;
+  const uaDataPlatform =
+    overrides?.userAgentDataPlatform ?? nav?.userAgentData?.platform ?? '';
+
+  const isAndroid =
+    /Android/i.test(ua) || /Android/i.test(uaDataPlatform);
   const isIOS =
-    /iPhone|iPad|iPod/i.test(ua) ||
-    (/Macintosh/i.test(platform) && maxTouchPoints > 1);
-  const isAndroid = /Android/i.test(ua);
+    !isAndroid &&
+    (/iPhone|iPad|iPod/i.test(ua) ||
+      /iOS/i.test(uaDataPlatform) ||
+      (/Macintosh|MacIntel/i.test(platform) && maxTouchPoints > 1));
 
   if (isIOS) {
     return {
       kind: 'face',
       label: 'Face ID',
-      enrollButtonLabel: 'Enable Face ID',
+      enrollButtonLabel: 'Set Up Face ID',
       loginButtonLabel: 'Login with Face ID',
-      promptSubtitle: 'Verify with iPhone Face ID to sign in',
+      paymentButtonLabel: 'Pay with Face ID',
+      promptSubtitle: 'Verify with Face ID to sign in',
+      setupDescription:
+        'Use your iPhone Face ID to unlock OPay and confirm transfers without typing your password or PIN.',
     };
   }
 
@@ -36,19 +58,45 @@ export function detectBiometricPlatform(): BiometricPlatformInfo {
     return {
       kind: 'fingerprint',
       label: 'Fingerprint',
-      enrollButtonLabel: 'Enable Fingerprint',
+      enrollButtonLabel: 'Set Up Fingerprint',
       loginButtonLabel: 'Login with Fingerprint',
-      promptSubtitle: 'Touch your Android fingerprint sensor to sign in',
+      paymentButtonLabel: 'Pay with Fingerprint',
+      promptSubtitle: 'Touch your fingerprint sensor to sign in',
+      setupDescription:
+        'Use your Android fingerprint sensor to unlock OPay and confirm transfers without typing your password or PIN.',
     };
   }
 
   return {
     kind: 'biometric',
-    label: 'Fingerprint / Face ID',
-    enrollButtonLabel: 'Enable Biometric Login',
+    label: 'Biometrics',
+    enrollButtonLabel: 'Set Up Biometrics',
     loginButtonLabel: 'Login with Biometrics',
-    promptSubtitle: 'Verify with your device Fingerprint or Face ID',
+    paymentButtonLabel: 'Pay with Biometrics',
+    promptSubtitle: 'Verify with your device biometrics to sign in',
+    setupDescription:
+      'Use your device biometric sensor to unlock OPay and confirm transfers faster.',
   };
+}
+
+export function isBiometricEnrolled(
+  user: PersistedUserState | null | undefined
+): boolean {
+  return Boolean(
+    user?.profile.faceIdEnabled && user?.profile.biometricCredentialId
+  );
+}
+
+export function canUseBiometricLogin(
+  user: PersistedUserState | null | undefined
+): boolean {
+  return Boolean(isBiometricEnrolled(user) && user?.settings.biometricLogin);
+}
+
+export function canUseBiometricPayment(
+  user: PersistedUserState | null | undefined
+): boolean {
+  return Boolean(isBiometricEnrolled(user) && user?.settings.biometricPayment);
 }
 
 function bufferToBase64Url(buffer: ArrayBuffer): string {
@@ -165,13 +213,13 @@ export async function enrollDeviceBiometrics(user: PersistedUserState): Promise<
     if (e?.name === 'NotAllowedError') {
       return {
         ok: false,
-        error: `${platform.label} prompt was cancelled or blocked. Make sure ${platform.label} is enabled in device settings.`,
+        error: `${platform.label} prompt was cancelled or blocked. Make sure ${platform.label} is enabled in your phone settings.`,
       };
     }
     if (e?.name === 'SecurityError') {
       return {
         ok: false,
-        error: `${platform.label} requires opening the app directly in HTTPS browser mode (not inside an embedded frame).`,
+        error: `${platform.label} requires opening the installed PWA or direct HTTPS browser tab (not inside an embedded frame).`,
       };
     }
     return {
@@ -190,7 +238,7 @@ export async function verifyDeviceBiometrics(user: PersistedUserState): Promise<
   if (!user.profile.biometricCredentialId) {
     return {
       ok: false,
-      error: `${platform.label} is not enrolled for this account yet. Sign in with your 6-digit password and enable it in Settings.`,
+      error: `${platform.label} is not set up for this account yet. Sign in with your 6-digit password and enable it in Settings.`,
     };
   }
 
@@ -201,7 +249,7 @@ export async function verifyDeviceBiometrics(user: PersistedUserState): Promise<
   ) {
     return {
       ok: false,
-      error: `${platform.label} is unavailable in this browser. Sign in with your 6-digit password.`,
+      error: `${platform.label} is unavailable in this browser. Use your 6-digit password or PIN.`,
     };
   }
 
@@ -234,18 +282,18 @@ export async function verifyDeviceBiometrics(user: PersistedUserState): Promise<
     if (e?.name === 'NotAllowedError') {
       return {
         ok: false,
-        error: `${platform.label} verification cancelled or failed. Try again or use your 6-digit password.`,
+        error: `${platform.label} verification cancelled or failed. Try again or enter your password/PIN.`,
       };
     }
     if (e?.name === 'SecurityError') {
       return {
         ok: false,
-        error: `${platform.label} requires opening the app directly in HTTPS browser mode.`,
+        error: `${platform.label} requires opening the installed PWA or direct HTTPS browser tab.`,
       };
     }
     return {
       ok: false,
-      error: `${platform.label} verification failed. Use your 6-digit password.`,
+      error: `${platform.label} verification failed. Use your password or PIN.`,
     };
   }
 }

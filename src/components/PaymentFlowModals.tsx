@@ -4,18 +4,25 @@ import {
   Check,
   CheckCircle2,
   Coins,
+  FileText,
+  Fingerprint,
   PiggyBank,
   Plus,
+  ScanFace,
   Share2,
   Sparkles,
   UserPlus,
   Wallet,
   X,
-  FileText,
 } from 'lucide-react';
 import {PersistedUserState, TransactionRecord} from '../types/opay';
 import {formatNaira, getAmountMagnitudeLabel} from '../utils/format';
 import {getAvailableBalance} from '../services/simulationEngine';
+import {
+  canUseBiometricPayment,
+  detectBiometricPlatform,
+  verifyDeviceBiometrics,
+} from '../services/biometricService';
 import {BankAvatarBadge, OPayMark} from './OPayLogo';
 import {NumericKeypad} from './NumericKeypad';
 
@@ -73,8 +80,31 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
 }) => {
   const [pin, setPin] = useState('');
   const [connectionSaved, setConnectionSaved] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioError, setBioError] = useState<string | null>(null);
 
   if (!open || !review) return null;
+
+  const biometricPlatform = detectBiometricPlatform();
+  const BiometricIcon =
+    biometricPlatform.kind === 'face' ? ScanFace : Fingerprint;
+  const biometricPayEnabled = canUseBiometricPayment(userState);
+
+  const handleBiometricPay = async () => {
+    setBioError(null);
+    setBioBusy(true);
+    const res = await verifyDeviceBiometrics(userState);
+    setBioBusy(false);
+    if (!res.ok) {
+      setBioError(
+        res.error ??
+          `${biometricPlatform.label} failed. Enter your 4-digit Payment PIN.`
+      );
+      return;
+    }
+    setPin('');
+    onSubmitPin(userState.profile.pin4);
+  };
 
   const available = getAvailableBalance(userState);
   const netDebit = Math.max(
@@ -528,7 +558,11 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
               })}
             </div>
 
-            {pinError ? (
+            {bioError ? (
+              <p className="mt-3 text-center text-xs font-medium text-rose-600">
+                {bioError}
+              </p>
+            ) : pinError ? (
               <p className="mt-3 text-center text-xs font-medium text-rose-600">
                 {pinError}
               </p>
@@ -536,6 +570,24 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
               <p className="mt-3 text-center text-[11px] text-zinc-500">
                 Payment PIN: <strong className="text-[#111827]">{userState.profile.pin4}</strong>
               </p>
+            )}
+
+            {biometricPayEnabled && (
+              <div className="mt-3 flex justify-center">
+                <button
+                  type="button"
+                  disabled={bioBusy}
+                  onClick={handleBiometricPay}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#E7FBF2] hover:bg-[#D5F5E7] border border-[#00B875]/30 px-4 py-2 text-xs font-bold text-[#008A54] disabled:opacity-60 transition"
+                >
+                  <BiometricIcon className="w-4 h-4 text-[#00B875]" />
+                  <span>
+                    {bioBusy
+                      ? `Verifying ${biometricPlatform.label}...`
+                      : biometricPlatform.paymentButtonLabel}
+                  </span>
+                </button>
+              </div>
             )}
 
             <div className="mt-3 text-center">

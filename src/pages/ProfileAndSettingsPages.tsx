@@ -7,11 +7,13 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Fingerprint,
   Gauge,
   Info,
   Lock,
   Moon,
   RotateCcw,
+  ScanFace,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -29,6 +31,8 @@ import {maskEmailDisplay, maskPhoneDisplay} from '../utils/format';
 import {
   detectBiometricPlatform,
   enrollDeviceBiometrics,
+  isBiometricEnrolled,
+  isPlatformBiometricsSupported,
 } from '../services/biometricService';
 import {usePWAInstall} from '../hooks/usePWAInstall';
 import {PWAInstallButton} from '../components/PWAInstallBanner';
@@ -59,6 +63,9 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   onSignOut,
 }) => {
   const biometricPlatform = detectBiometricPlatform();
+  const BiometricIcon =
+    biometricPlatform.kind === 'face' ? ScanFace : Fingerprint;
+  const biometricEnrolled = isBiometricEnrolled(userState);
   const {isInstallable, isInstalled, install: installPwa} = usePWAInstall();
   const [editField, setEditField] = useState<
     null | 'nickname' | 'email' | 'address' | 'pin' | 'password'
@@ -74,22 +81,34 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
     sizeBytes?: number;
   }>({available: false});
   const [showApkModal, setShowApkModal] = useState(false);
+  const [biometricsSupported, setBiometricsSupported] = useState<boolean | null>(
+    null
+  );
+  const [showBiometricSetupModal, setShowBiometricSetupModal] = useState(false);
+  const [enableBioPaymentOnSetup, setEnableBioPaymentOnSetup] = useState(true);
+  const [bioSetupBusy, setBioSetupBusy] = useState(false);
+  const [bioSetupError, setBioSetupError] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (route !== 'settings') return;
+    if (route !== 'settings' && route !== 'security-center') return;
     let active = true;
-    fetch('/api/android-apk/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && data?.available) {
-          setApkInfo({
-            available: true,
-            downloadUrl: data.downloadUrl,
-            sizeBytes: data.sizeBytes,
-          });
-        }
-      })
-      .catch(() => {});
+    isPlatformBiometricsSupported().then((supported) => {
+      if (active) setBiometricsSupported(supported);
+    });
+    if (route === 'settings') {
+      fetch('/api/android-apk/status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (active && data?.available) {
+            setApkInfo({
+              available: true,
+              downloadUrl: data.downloadUrl,
+              sizeBytes: data.sizeBytes,
+            });
+          }
+        })
+        .catch(() => {});
+    }
     return () => {
       active = false;
     };
@@ -475,6 +494,18 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               <span className="text-[#00A86B] font-bold">Enabled</span>
             </div>
             <div className="flex items-center justify-between py-1">
+              <span className="text-zinc-600">
+                {biometricPlatform.label} Biometrics
+              </span>
+              <span
+                className={`font-bold ${
+                  biometricEnrolled ? 'text-[#00A86B]' : 'text-zinc-500'
+                }`}
+              >
+                {biometricEnrolled ? 'Active' : 'Not Set Up'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-1">
               <span className="text-zinc-600">Max Wallet Balance</span>
               <span className="text-[#111827] font-bold">{tierLimits.balance}</span>
             </div>
@@ -532,7 +563,124 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           </button>
         </div>
 
-        {/* Security & PIN */}
+        {/* Platform Biometrics Card (Android Fingerprint / iPhone Face ID) */}
+        <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-xl bg-[#E7FBF2] text-[#00A86B] flex items-center justify-center shrink-0">
+              <BiometricIcon className="w-5 h-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-sm font-bold text-[#111827]">
+                  {biometricPlatform.label}
+                </p>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                    biometricEnrolled
+                      ? 'bg-[#E7FBF2] text-[#00A86B]'
+                      : 'bg-zinc-100 text-zinc-500'
+                  }`}
+                >
+                  {biometricEnrolled ? 'Set as Biometrics' : 'Not Set Up'}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500 mt-1 leading-snug">
+                {biometricEnrolled
+                  ? `${biometricPlatform.label} is active on this device`
+                  : biometricsSupported === false
+                    ? `${biometricPlatform.label} unavailable in this browser — works on HTTPS mobile devices`
+                    : `Detected ${biometricPlatform.label} on this device`}
+              </p>
+            </div>
+          </div>
+
+          {!biometricEnrolled && (
+            <button
+              type="button"
+              onClick={() => {
+                setBioSetupError(null);
+                setEnableBioPaymentOnSetup(true);
+                setShowBiometricSetupModal(true);
+              }}
+              className="w-full h-10 rounded-full bg-[#00B875] hover:brightness-105 text-xs font-bold text-white flex items-center justify-center gap-2 transition"
+            >
+              <BiometricIcon className="w-4 h-4" />
+              <span>{biometricPlatform.enrollButtonLabel}</span>
+            </button>
+          )}
+
+          {biometricEnrolled && (
+            <div className="pt-2 border-t border-zinc-100 space-y-2.5 text-sm">
+              <label className="flex items-center justify-between py-1 cursor-pointer">
+                <span className="text-[#111827] font-medium">
+                  {biometricPlatform.label} Login
+                </span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(s.biometricLogin)}
+                  onChange={async (e) => {
+                    const checked = e.target.checked;
+                    await onUpdateSettings({...s, biometricLogin: checked});
+                    notifyStatus(
+                      checked
+                        ? `${biometricPlatform.label} login enabled.`
+                        : `${biometricPlatform.label} login paused.`
+                    );
+                  }}
+                  className="accent-[#00B875] w-4 h-4"
+                />
+              </label>
+
+              <label className="flex items-center justify-between py-1 cursor-pointer">
+                <span className="text-[#111827] font-medium">
+                  {biometricPlatform.paymentButtonLabel}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(s.biometricPayment)}
+                  onChange={async (e) => {
+                    const checked = e.target.checked;
+                    await onUpdateSettings({...s, biometricPayment: checked});
+                    notifyStatus(
+                      checked
+                        ? `${biometricPlatform.paymentButtonLabel} enabled.`
+                        : `${biometricPlatform.paymentButtonLabel} disabled.`
+                    );
+                  }}
+                  className="accent-[#00B875] w-4 h-4"
+                />
+              </label>
+
+              <div className="pt-1 flex justify-end">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onUpdateUserState({
+                      ...userState,
+                      profile: {
+                        ...p,
+                        faceIdEnabled: false,
+                        biometricCredentialId: undefined,
+                        biometricType: undefined,
+                      },
+                      settings: {
+                        ...s,
+                        biometricLogin: false,
+                        biometricPayment: false,
+                      },
+                    });
+                    notifyStatus(`${biometricPlatform.label} removed.`);
+                  }}
+                  className="text-xs font-semibold text-rose-500 hover:underline"
+                >
+                  Remove {biometricPlatform.label}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Security, Password, PIN & Alerts */}
         <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] divide-y divide-zinc-100 text-sm">
           <button
             type="button"
@@ -566,8 +714,6 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
 
           {(
             [
-              {key: 'biometricLogin', label: `${biometricPlatform.label} Login`},
-              {key: 'biometricPayment', label: 'Biometric Payment Confirmation'},
               {key: 'pushTransactionAlerts', label: 'Transaction Notifications'},
               {key: 'pushPromoAlerts', label: 'Promotional Offers & Bonuses'},
               {key: 'smsAlerts', label: 'SMS Alerts'},
@@ -584,54 +730,9 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               </span>
               <input
                 type="checkbox"
-                checked={
-                  toggle.key === 'biometricLogin'
-                    ? Boolean(s.biometricLogin && p.biometricCredentialId)
-                    : s[toggle.key]
-                }
+                checked={s[toggle.key]}
                 onChange={async (e) => {
                   const checked = e.target.checked;
-                  if (toggle.key === 'biometricLogin') {
-                    if (checked) {
-                      const res = await enrollDeviceBiometrics(userState);
-                      if (!res.ok || !res.credentialId) {
-                        notifyStatus(
-                          res.error ??
-                            `Could not enable ${biometricPlatform.label} on this device.`
-                        );
-                        return;
-                      }
-                      await onUpdateUserState({
-                        ...userState,
-                        profile: {
-                          ...p,
-                          faceIdEnabled: true,
-                          biometricCredentialId: res.credentialId,
-                          biometricType: res.kind ?? biometricPlatform.kind,
-                        },
-                        settings: {
-                          ...s,
-                          biometricLogin: true,
-                        },
-                      });
-                      notifyStatus(`${biometricPlatform.label} enabled for login.`);
-                    } else {
-                      await onUpdateUserState({
-                        ...userState,
-                        profile: {
-                          ...p,
-                          faceIdEnabled: false,
-                          biometricCredentialId: undefined,
-                        },
-                        settings: {
-                          ...s,
-                          biometricLogin: false,
-                        },
-                      });
-                      notifyStatus(`${biometricPlatform.label} login disabled.`);
-                    }
-                    return;
-                  }
                   await onUpdateSettings({...s, [toggle.key]: checked});
                   notifyStatus('Preferences saved locally.');
                 }}
@@ -640,6 +741,107 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
             </label>
           ))}
         </div>
+
+        {/* Biometrics Setup Modal */}
+        {showBiometricSetupModal && (
+          <div className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-200 p-5 text-[#111827] shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold">
+                  {biometricPlatform.enrollButtonLabel}
+                </h3>
+                <button
+                  type="button"
+                  aria-label="Close biometrics setup"
+                  onClick={() => setShowBiometricSetupModal(false)}
+                  className="p-1.5 rounded-full text-zinc-500 hover:bg-zinc-100"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-col items-center text-center py-2">
+                <div className="w-16 h-16 rounded-2xl bg-[#E7FBF2] text-[#00B875] flex items-center justify-center">
+                  <BiometricIcon className="w-9 h-9" />
+                </div>
+                <p className="mt-3 text-sm font-bold text-[#111827]">
+                  Set {biometricPlatform.label} as Your Biometrics
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
+                  {biometricPlatform.setupDescription}
+                </p>
+              </div>
+
+              <label className="flex items-center justify-between rounded-2xl bg-[#F4F5F7] px-3.5 py-3 text-xs cursor-pointer">
+                <span className="font-semibold text-[#111827]">
+                  {biometricPlatform.paymentButtonLabel}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={enableBioPaymentOnSetup}
+                  onChange={(e) => setEnableBioPaymentOnSetup(e.target.checked)}
+                  className="accent-[#00B875] w-4 h-4"
+                />
+              </label>
+
+              {bioSetupError && (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 leading-relaxed">
+                  {bioSetupError}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowBiometricSetupModal(false)}
+                  className="flex-1 h-11 rounded-full bg-[#F4F5F7] text-xs font-bold text-[#111827]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={bioSetupBusy}
+                  onClick={async () => {
+                    setBioSetupError(null);
+                    setBioSetupBusy(true);
+                    const res = await enrollDeviceBiometrics(userState);
+                    setBioSetupBusy(false);
+                    if (!res.ok || !res.credentialId) {
+                      setBioSetupError(
+                        res.error ??
+                          `Could not set ${biometricPlatform.label} on this device.`
+                      );
+                      return;
+                    }
+                    await onUpdateUserState({
+                      ...userState,
+                      profile: {
+                        ...p,
+                        faceIdEnabled: true,
+                        biometricCredentialId: res.credentialId,
+                        biometricType: res.kind ?? biometricPlatform.kind,
+                      },
+                      settings: {
+                        ...s,
+                        biometricLogin: true,
+                        biometricPayment: enableBioPaymentOnSetup,
+                      },
+                    });
+                    setShowBiometricSetupModal(false);
+                    notifyStatus(
+                      `${biometricPlatform.label} set as your biometrics.`
+                    );
+                  }}
+                  className="flex-1 h-11 rounded-full bg-[#00B875] disabled:opacity-60 text-xs font-bold text-white"
+                >
+                  {bioSetupBusy
+                    ? 'Verifying...'
+                    : `Set ${biometricPlatform.label}`}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* PWA Installation & App Info */}
         <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">

@@ -21,8 +21,10 @@ import {
   verifyLoginPassword,
 } from '../services/authService';
 import {
+  canUseBiometricLogin,
   detectBiometricPlatform,
   enrollDeviceBiometrics,
+  isBiometricEnrolled,
   isPlatformBiometricsSupported,
   verifyDeviceBiometrics,
 } from '../services/biometricService';
@@ -54,11 +56,10 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   const [biometricsSupported, setBiometricsSupported] = useState(false);
 
   // Login states
-  const hasEnrolledBiometrics = Boolean(
-    activeUser?.profile.faceIdEnabled && activeUser?.profile.biometricCredentialId
-  );
+  const hasEnrolledBiometrics = isBiometricEnrolled(activeUser);
+  const biometricLoginEnabled = canUseBiometricLogin(activeUser);
   const [loginMethod, setLoginMethod] = useState<'biometric' | 'password'>(
-    hasEnrolledBiometrics ? 'biometric' : 'password'
+    biometricLoginEnabled ? 'biometric' : 'password'
   );
   const [loginPhoneInput, setLoginPhoneInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -104,18 +105,16 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   }, []);
 
   useEffect(() => {
-    setLoginMethod(
-      activeUser?.profile.faceIdEnabled && activeUser?.profile.biometricCredentialId
-        ? 'biometric'
-        : 'password'
-    );
+    setLoginMethod(canUseBiometricLogin(activeUser) ? 'biometric' : 'password');
     if (activeUser?.profile.phone) {
       setFpPhone(activeUser.profile.phone);
     }
   }, [
+    activeUser,
     activeUser?.profile.phone,
     activeUser?.profile.faceIdEnabled,
     activeUser?.profile.biometricCredentialId,
+    activeUser?.settings.biometricLogin,
   ]);
 
   useEffect(() => {
@@ -244,6 +243,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
           settings: {
             ...newUser.settings,
             biometricLogin: true,
+            biometricPayment: true,
           },
         };
       }
@@ -784,7 +784,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
                 <h3 className="text-base font-bold">Help &amp; Account Info</h3>
               </div>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                Create a new account to get started. Once registered, you can sign in using your 6-digit password, Android Fingerprint, or iPhone Face ID.
+                Create a new account to get started. Once registered, you can sign in using your 6-digit password or {biometricPlatform.label}.
               </p>
               <button
                 type="button"
@@ -842,40 +842,68 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
 
         {loginMethod === 'biometric' ? (
           <div className="w-full max-w-xs mt-10 flex flex-col items-center">
-            <button
-              type="button"
-              onClick={handleBiometricVerify}
-              aria-label={biometricPlatform.loginButtonLabel}
-              className={`w-20 h-20 rounded-2xl flex items-center justify-center transition ${
-                biometricScanning
-                  ? 'bg-[#E7FBF2] scale-105'
-                  : 'bg-[#F4F5F7] hover:bg-[#E7FBF2]'
-              }`}
-            >
-              <BiometricIcon
-                className={`w-14 h-14 ${
-                  biometricScanning ? 'text-[#00B875] animate-pulse' : 'text-zinc-500'
-                }`}
-              />
-            </button>
-            <p className="mt-4 text-xs text-zinc-500 text-center">
-              {biometricScanning
-                ? `Verifying ${biometricPlatform.label}...`
-                : biometricPlatform.promptSubtitle}
-            </p>
-            {authError && (
-              <p className="mt-2.5 text-xs text-rose-600 text-center">{authError}</p>
+            {hasEnrolledBiometrics ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleBiometricVerify}
+                  aria-label={biometricPlatform.loginButtonLabel}
+                  className={`w-20 h-20 rounded-2xl flex items-center justify-center transition ${
+                    biometricScanning
+                      ? 'bg-[#E7FBF2] scale-105'
+                      : 'bg-[#F4F5F7] hover:bg-[#E7FBF2]'
+                  }`}
+                >
+                  <BiometricIcon
+                    className={`w-14 h-14 ${
+                      biometricScanning
+                        ? 'text-[#00B875] animate-pulse'
+                        : 'text-zinc-500'
+                    }`}
+                  />
+                </button>
+                <p className="mt-4 text-xs text-zinc-500 text-center">
+                  {biometricScanning
+                    ? `Verifying ${biometricPlatform.label}...`
+                    : biometricPlatform.promptSubtitle}
+                </p>
+                {authError && (
+                  <p className="mt-2.5 text-xs text-rose-600 text-center">
+                    {authError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleBiometricVerify}
+                  disabled={biometricScanning}
+                  className="mt-5 w-52 h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 active:scale-[0.98] transition"
+                >
+                  {biometricScanning
+                    ? 'Verifying...'
+                    : `Verify ${biometricPlatform.label}`}
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="w-20 h-20 rounded-2xl bg-[#F4F5F7] flex items-center justify-center">
+                  <BiometricIcon className="w-12 h-12 text-zinc-400" />
+                </div>
+                <p className="mt-4 text-xs text-zinc-600 text-center leading-relaxed">
+                  {biometricPlatform.label} is not set up for this account yet. Sign in with your 6-digit password, then tap{' '}
+                  <strong>{biometricPlatform.enrollButtonLabel}</strong> in Settings.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthError(null);
+                    setLoginMethod('password');
+                  }}
+                  className="mt-5 w-56 h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 transition"
+                >
+                  Use 6-Digit Password
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              onClick={handleBiometricVerify}
-              disabled={biometricScanning}
-              className="mt-5 w-52 h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-105 active:scale-[0.98] transition"
-            >
-              {biometricScanning
-                ? 'Verifying...'
-                : `Verify ${biometricPlatform.label}`}
-            </button>
           </div>
         ) : (
           <div className="w-full max-w-sm mt-7">
@@ -1062,7 +1090,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
               <h3 className="text-base font-bold">Help &amp; Account Info</h3>
             </div>
             <p className="text-xs text-zinc-600 leading-relaxed">
-              Sign in with your 6-digit password, Android Fingerprint, or iPhone Face ID. You can enroll or manage biometric login anytime in Settings.
+              Sign in with your 6-digit password or {biometricPlatform.label}. You can set up or manage your {biometricPlatform.label} biometrics anytime in Settings.
             </p>
             <button
               type="button"
