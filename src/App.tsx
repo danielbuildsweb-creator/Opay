@@ -24,13 +24,18 @@ import {
   executeLoanDisbursement,
   executeLoanRepayment,
   executeSavingsMove,
-  executeSimulatedCredit,
+  executeSimulatedCreditWithTx,
   executeSimulatedDebit,
   getAvailableBalance,
 } from './services/simulationEngine';
 import {formatNaira} from './utils/format';
+import {resolveKnownBankLogo} from './utils/bankLogos';
 import {BottomNav} from './components/BottomNav';
-import {BankAvatarBadge, OPayWordmark} from './components/OPayLogo';
+import {OPayWordmark} from './components/OPayLogo';
+import {
+  PushAlertBanner,
+  PushAlertData,
+} from './components/PushAlertBanner';
 import {
   OfflineIndicator,
   PWAInstallButton,
@@ -88,12 +93,9 @@ export default function App() {
   const [completedTx, setCompletedTx] = useState<TransactionRecord | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
 
-  // iOS-style Credit Alert Banner
-  const [creditAlertBanner, setCreditAlertBanner] = useState<{
-    title: string;
-    body: string;
-    bank: string;
-  } | null>(null);
+  // Queued Home Dashboard Push Notification Banner (shown only on Home Dashboard for 9s, swipeable)
+  const [queuedAlert, setQueuedAlert] = useState<PushAlertData | null>(null);
+  const [activeAlert, setActiveAlert] = useState<PushAlertData | null>(null);
 
   useEffect(() => {
     const initialPrefs = getLocalPrefs();
@@ -156,13 +158,31 @@ export default function App() {
     await saveUserToDB(next);
   }, []);
 
-  const triggerCreditBanner = useCallback(
-    (title: string, body: string, bank: string) => {
-      setCreditAlertBanner({title, body, bank});
-      setTimeout(() => setCreditAlertBanner(null), 4000);
+  const queueDashboardAlert = useCallback(
+    (alert: Omit<PushAlertData, 'id'>) => {
+      setQueuedAlert({
+        ...alert,
+        id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      });
     },
     []
   );
+
+  const isOnHomeDashboard =
+    isAuthenticated &&
+    Boolean(userState) &&
+    activeTab === 'home' &&
+    subRoute === 'none' &&
+    !paymentDraft;
+
+  useEffect(() => {
+    if (!isOnHomeDashboard || !queuedAlert || activeAlert) return;
+    const timer = setTimeout(() => {
+      setActiveAlert(queuedAlert);
+      setQueuedAlert(null);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [isOnHomeDashboard, queuedAlert, activeAlert]);
 
   const handleAuthenticated = async (user: PersistedUserState) => {
     const latest = (await getUserFromDB(user.profile.phone)) ?? user;
@@ -247,14 +267,20 @@ export default function App() {
       if (res.transaction) {
         setCompletedTx(res.transaction);
         setPaymentStep('result');
-        if (res.ok && res.transaction.category === 'Transfer') {
-          triggerCreditBanner(
-            'Credit Alert',
-            `You have just received NGN${res.transaction.amount.toFixed(
-              2
-            )} from ${res.transaction.senderName}...`,
-            res.transaction.recipientBank
-          );
+        if (res.ok) {
+          const tx = res.transaction;
+          const isTransfer = tx.category === 'Transfer';
+          queueDashboardAlert({
+            title: isTransfer ? 'Transfer Successful' : 'Debit Alert',
+            body: isTransfer
+              ? `NGN${tx.amount.toLocaleString('en-NG', {minimumFractionDigits: 2})} sent to ${tx.recipientName} (${tx.recipientBank}).`
+              : `NGN${tx.amount.toLocaleString('en-NG', {minimumFractionDigits: 2})} debited for ${tx.title}.`,
+            bank: isTransfer ? tx.recipientBank || 'OPay' : 'OPay',
+            bankLogo: isTransfer
+              ? (tx.recipientBankLogo ?? resolveKnownBankLogo(tx.recipientBank))
+              : resolveKnownBankLogo('OPay'),
+            transactionId: tx.id,
+          });
         }
       } else {
         setPinError(res.error ?? 'Payment error.');
@@ -266,21 +292,31 @@ export default function App() {
   const handleSimulatedCredit = async (
     amount: number,
     sourceTitle: string,
-    senderName: string
-  ) => {
-    if (!userState) return;
-    const next = executeSimulatedCredit(
+    senderName: string,
+    senderBank = 'OPay',
+    senderBankLogo?: string | null
+  ): Promise<TransactionRecord | null> => {
+    if (!userState) return null;
+    const {nextState, transaction} = executeSimulatedCreditWithTx(
       userState,
       amount,
       sourceTitle,
-      senderName
+      senderName,
+      senderBank
     );
-    await persistUser(next);
-    triggerCreditBanner(
-      'Credit Alert',
-      `You have just received NGN${amount.toFixed(2)} from ${senderName}.`,
-      'OPay'
-    );
+    await persistUser(nextState);
+    if (transaction) {
+      queueDashboardAlert({
+        title: 'Credit Alert',
+        body: `You have just received NGN${amount.toLocaleString('en-NG', {
+          minimumFractionDigits: 2,
+        })} from ${senderName} (${senderBank}).`,
+        bank: senderBank,
+        bankLogo: senderBankLogo ?? resolveKnownBankLogo(senderBank),
+        transactionId: transaction.id,
+      });
+    }
+    return transaction;
   };
 
   const handleSavingsMove = (
@@ -301,11 +337,15 @@ export default function App() {
     const res = executeLoanDisbursement(userState, amount, tenorDays);
     if (res.ok) {
       void persistUser(res.nextState);
-      triggerCreditBanner(
-        'Credit Alert',
-        `You have just received NGN${amount.toFixed(2)} from EaseMoni Credit.`,
-        'OPay'
-      );
+      queueDashboardAlert({
+        title: 'Credit Alert',
+        body: `You have just received NGN${amount.toLocaleString('en-NG', {
+          minimumFractionDigits: 2,
+        })} from EaseMoni Credit.`,
+        bank: 'OPay',
+        bankLogo: resolveKnownBankLogo('OPay'),
+        transactionId: res.nextState.transactions[0]?.id,
+      });
     }
     return {ok: res.ok, error: res.error};
   };
@@ -445,6 +485,14 @@ export default function App() {
             })
           }
           onSimulatedCredit={handleSimulatedCredit}
+          onOpenCreditReceipt={(tx) => {
+            setSelectedTx(tx);
+            setSubRoute('receipt');
+          }}
+          onOpenCreditDetails={(tx) => {
+            setSelectedTx(tx);
+            setSubRoute('transaction-details');
+          }}
           onTakeLoan={handleTakeLoan}
           onRepayLoan={handleRepayLoan}
           onSavingsMove={handleSavingsMove}
@@ -587,23 +635,24 @@ export default function App() {
         <main className="relative w-full lg:max-w-[430px] h-[100dvh] max-h-[100dvh] lg:h-[844px] lg:min-h-[844px] lg:max-h-[844px] lg:rounded-[34px] lg:border lg:border-zinc-200/90 lg:shadow-[0_24px_64px_rgba(15,23,42,0.12)] bg-[#F4F5F7] flex flex-col overflow-hidden shrink-0">
           <OfflineIndicator />
 
-          {/* Credit Alert Push Banner */}
-          {creditAlertBanner && (
-            <div className="absolute top-3 left-3 right-3 z-50 rounded-2xl bg-white/95 backdrop-blur-md border border-zinc-200 p-3 shadow-lg flex items-start gap-3">
-              <BankAvatarBadge bankName={creditAlertBanner.bank} size={36} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#111827]">
-                    {creditAlertBanner.title}
-                  </span>
-                  <span className="text-[10px] text-zinc-400">now</span>
-                </div>
-                <p className="text-xs text-zinc-600 mt-0.5 leading-snug">
-                  {creditAlertBanner.body}
-                </p>
-              </div>
-            </div>
-          )}
+          {/* Queued Push Alert Banner (appears only on Home Dashboard, stays 9s, swipe left/right/up to dismiss) */}
+          <PushAlertBanner
+            alert={activeAlert}
+            durationMs={9000}
+            onDismiss={() => setActiveAlert(null)}
+            onTap={(banner) => {
+              setActiveAlert(null);
+              if (banner.transactionId && userState) {
+                const match = userState.transactions.find(
+                  (t) => t.id === banner.transactionId
+                );
+                if (match) {
+                  setSelectedTx(match);
+                  setSubRoute('transaction-details');
+                }
+              }
+            }}
+          />
 
           <div className="flex-1 overflow-y-auto no-scrollbar flex flex-col">
             {!isAuthenticated || !userState ? (

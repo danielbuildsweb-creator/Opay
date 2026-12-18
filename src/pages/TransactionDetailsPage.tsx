@@ -166,15 +166,15 @@ export const TransactionDetailsPage: React.FC<TransactionDetailsPageProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-500">Transaction No.</span>
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-zinc-500 shrink-0">Transaction No.</span>
               <button
                 type="button"
                 onClick={() => copyValue('Transaction No.', transaction.reference)}
-                className="inline-flex items-center gap-1.5 font-semibold text-[#111827] tabular-nums"
+                className="inline-flex items-center justify-end gap-1.5 font-semibold text-[#111827] tabular-nums text-right"
               >
-                <span>{transaction.reference}</span>
-                <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                <span className="break-all">{transaction.reference}</span>
+                <Copy className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               </button>
             </div>
 
@@ -200,14 +200,14 @@ export const TransactionDetailsPage: React.FC<TransactionDetailsPageProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-500">Session ID</span>
+            <div className="flex items-start justify-between gap-3">
+              <span className="text-zinc-500 shrink-0">Session ID</span>
               <button
                 type="button"
                 onClick={() => copyValue('Session ID', transaction.sessionId)}
-                className="inline-flex items-center gap-1.5 font-semibold text-[#111827] tabular-nums max-w-[65%] truncate"
+                className="inline-flex items-center justify-end gap-1.5 font-semibold text-[#111827] tabular-nums text-right"
               >
-                <span className="truncate">{transaction.sessionId}</span>
+                <span className="break-all">{transaction.sessionId}</span>
                 <Copy className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               </button>
             </div>

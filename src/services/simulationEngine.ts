@@ -174,8 +174,12 @@ export function executeSimulatedDebit(
   processedKeys.add(input.idempotencyKey);
   const now = new Date();
   const nowIso = now.toISOString();
-  const ref = generateTransactionRef(now);
-  const sessionId = generateSessionId(now);
+  const existingRefs = new Set(state.transactions.map((t) => t.reference));
+  const existingSessions = new Set(state.transactions.map((t) => t.sessionId));
+  const ref = generateTransactionRef(now, existingRefs);
+  const sessionId = generateSessionId(now, existingSessions);
+  existingRefs.add(ref);
+  existingSessions.add(sessionId);
 
   // Check failure trigger (e.g. account 8888888888 or explicit flag)
   const shouldFail =
@@ -287,8 +291,8 @@ export function executeSimulatedDebit(
       ? [
           {
             id: `tx-bonus-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-            reference: generateTransactionRef(now),
-            sessionId: generateSessionId(now),
+            reference: generateTransactionRef(now, existingRefs),
+            sessionId: generateSessionId(now, existingSessions),
             title: `Bonus from ${input.category} Purchase`,
             direction: 'in',
             amount: cashback,
@@ -379,19 +383,30 @@ export function executeSimulatedDebit(
   };
 }
 
-export function executeSimulatedCredit(
+export function executeSimulatedCreditWithTx(
   state: PersistedUserState,
   amount: number,
   sourceTitle = 'Add Money via Card/Bank',
-  senderName = 'OPay Funding Source'
-): PersistedUserState {
-  if (!Number.isFinite(amount) || amount <= 0) return state;
+  senderName = 'OPay Funding Source',
+  senderBank = 'OPay',
+  senderAccount?: string
+): {nextState: PersistedUserState; transaction: TransactionRecord | null} {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return {nextState: state, transaction: null};
+  }
   const now = new Date();
   const nowIso = now.toISOString();
+  const generatedAccount =
+    senderAccount && senderAccount.trim().length > 0
+      ? senderAccount.trim()
+      : String(Math.floor(1000000000 + Math.random() * 8999999999));
+
+  const existingRefs = new Set(state.transactions.map((t) => t.reference));
+  const existingSessions = new Set(state.transactions.map((t) => t.sessionId));
   const tx: TransactionRecord = {
     id: `tx-in-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    reference: generateTransactionRef(now),
-    sessionId: generateSessionId(now),
+    reference: generateTransactionRef(now, existingRefs),
+    sessionId: generateSessionId(now, existingSessions),
     title: sourceTitle,
     direction: 'in',
     amount,
@@ -403,32 +418,53 @@ export function executeSimulatedCredit(
     status: 'Successful',
     createdAt: nowIso,
     senderName,
-    senderAccount: 'OPAY-FUND',
-    senderBank: 'OPay',
+    senderAccount: generatedAccount,
+    senderBank,
     recipientName: state.profile.fullName,
-    recipientAccount: state.profile.phone,
+    recipientAccount: state.profile.accountNumber || state.profile.phone,
     recipientBank: 'OPay',
     paymentMethod: 'OWealth',
-    remark: 'Wallet balance top-up',
+    remark: `Wallet credit from ${senderName} (${senderBank})`,
   };
   const notif: AppNotification = {
     id: `notif-in-${Date.now()}`,
     category: 'Transaction',
     title: 'Credit Alert',
-    body: `You have received ₦${amount.toLocaleString('en-NG', {minimumFractionDigits: 2})} from ${senderName}.`,
+    body: `You have received ₦${amount.toLocaleString('en-NG', {minimumFractionDigits: 2})} from ${senderName} (${senderBank}).`,
     createdAt: nowIso,
     read: false,
     transactionId: tx.id,
   };
   return {
-    ...state,
-    balances: {
-      ...state.balances,
-      owealth: Number((state.balances.owealth + amount).toFixed(2)),
+    transaction: tx,
+    nextState: {
+      ...state,
+      balances: {
+        ...state.balances,
+        owealth: Number((state.balances.owealth + amount).toFixed(2)),
+      },
+      transactions: [tx, ...state.transactions],
+      notifications: [notif, ...state.notifications],
     },
-    transactions: [tx, ...state.transactions],
-    notifications: [notif, ...state.notifications],
   };
+}
+
+export function executeSimulatedCredit(
+  state: PersistedUserState,
+  amount: number,
+  sourceTitle = 'Add Money via Card/Bank',
+  senderName = 'OPay Funding Source',
+  senderBank = 'OPay',
+  senderAccount?: string
+): PersistedUserState {
+  return executeSimulatedCreditWithTx(
+    state,
+    amount,
+    sourceTitle,
+    senderName,
+    senderBank,
+    senderAccount
+  ).nextState;
 }
 
 export function executeSavingsMove(
@@ -463,10 +499,12 @@ export function executeSavingsMove(
       w = 0;
       o = Number((o - rem).toFixed(2));
     }
+    const existingRefs = new Set(state.transactions.map((t) => t.reference));
+    const existingSessions = new Set(state.transactions.map((t) => t.sessionId));
     const tx: TransactionRecord = {
       id: `tx-sav-${Date.now()}`,
-      reference: generateTransactionRef(),
-      sessionId: generateSessionId(),
+      reference: generateTransactionRef(new Date(), existingRefs),
+      sessionId: generateSessionId(new Date(), existingSessions),
       title: `Save to ${bucketLabels[bucket]}`,
       direction: 'out',
       amount,
@@ -507,10 +545,12 @@ export function executeSavingsMove(
         nextState: state,
       };
     }
+    const existingRefs = new Set(state.transactions.map((t) => t.reference));
+    const existingSessions = new Set(state.transactions.map((t) => t.sessionId));
     const tx: TransactionRecord = {
       id: `tx-savw-${Date.now()}`,
-      reference: generateTransactionRef(),
-      sessionId: generateSessionId(),
+      reference: generateTransactionRef(new Date(), existingRefs),
+      sessionId: generateSessionId(new Date(), existingSessions),
       title: `Withdraw from ${bucketLabels[bucket]}`,
       direction: 'in',
       amount,
@@ -617,10 +657,12 @@ export function executeLoanDisbursement(
     dueAt: dueDate.toISOString(),
   };
 
+  const existingRefs = new Set(state.transactions.map((t) => t.reference));
+  const existingSessions = new Set(state.transactions.map((t) => t.sessionId));
   const tx: TransactionRecord = {
     id: `tx-loan-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    reference: generateTransactionRef(now),
-    sessionId: generateSessionId(now),
+    reference: generateTransactionRef(now, existingRefs),
+    sessionId: generateSessionId(now, existingSessions),
     title: 'EaseMoni Loan Disbursement',
     direction: 'in',
     amount,
@@ -726,10 +768,12 @@ export function executeLoanRepayment(
       : l
   );
 
+  const existingRefs = new Set(state.transactions.map((t) => t.reference));
+  const existingSessions = new Set(state.transactions.map((t) => t.sessionId));
   const tx: TransactionRecord = {
     id: `tx-repay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    reference: generateTransactionRef(now),
-    sessionId: generateSessionId(now),
+    reference: generateTransactionRef(now, existingRefs),
+    sessionId: generateSessionId(now, existingSessions),
     title: 'EaseMoni Loan Repayment',
     direction: 'out',
     amount,

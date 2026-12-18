@@ -167,9 +167,9 @@ export const ReceiptPage: React.FC<ReceiptPageProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-start justify-between gap-4">
                   <span className="text-zinc-500 shrink-0">Transaction No.</span>
-                  <span className="font-semibold text-[#111827] tabular-nums">
+                  <span className="font-semibold text-[#111827] tabular-nums text-right break-all">
                     {transaction.reference}
                   </span>
                 </div>

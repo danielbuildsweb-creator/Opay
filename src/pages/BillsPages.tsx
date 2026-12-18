@@ -1,21 +1,30 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Copy,
   CreditCard,
+  FileText,
   Flame,
   Landmark,
   PiggyBank,
   QrCode,
+  Search,
   ShieldCheck,
   Smartphone,
   Ticket,
   Tv,
   Wifi,
+  X,
   Zap,
 } from 'lucide-react';
-import {PersistedUserState, SubRoute, VoucherItem} from '../types/opay';
+import {
+  PersistedUserState,
+  SubRoute,
+  TransactionRecord,
+  VoucherItem,
+} from '../types/opay';
 import {
   BETTING_PLATFORMS,
   DATA_PLANS,
@@ -29,7 +38,8 @@ import {
   lookupSmartcardCustomer,
 } from '../services/simulationEngine';
 import {formatNaira} from '../utils/format';
-import {NetworkBadge} from '../components/OPayLogo';
+import {resolveKnownBankLogo} from '../utils/bankLogos';
+import {BankAvatarBadge, NetworkBadge} from '../components/OPayLogo';
 import {PendingPaymentReview} from '../components/PaymentFlowModals';
 
 interface BillsPageProps {
@@ -48,7 +58,15 @@ interface BillsPageProps {
       voucherIdUsed?: string;
     }
   ) => void;
-  onSimulatedCredit: (amount: number, sourceTitle: string, senderName: string) => void;
+  onSimulatedCredit: (
+    amount: number,
+    sourceTitle: string,
+    senderName: string,
+    senderBank?: string,
+    senderBankLogo?: string | null
+  ) => Promise<TransactionRecord | null>;
+  onOpenCreditReceipt?: (tx: TransactionRecord) => void;
+  onOpenCreditDetails?: (tx: TransactionRecord) => void;
   onTakeLoan: (
     amount: number,
     tenorDays: 30 | 60 | 90
@@ -73,6 +91,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   onNavigateSub,
   onConfirmPayment,
   onSimulatedCredit,
+  onOpenCreditReceipt,
+  onOpenCreditDetails,
   onTakeLoan,
   onRepayLoan,
   onSavingsMove,
@@ -105,8 +125,80 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   const [qrAmount, setQrAmount] = useState('1500');
 
   // Add Money state
+  const popularBanks = useMemo(
+    () =>
+      [
+        {code: '50515', name: 'Moniepoint Microfinance Bank'},
+        {code: '999992', name: 'OPay'},
+        {code: '044', name: 'Access Bank'},
+        {code: '50211', name: 'Kuda Bank'},
+        {code: '999991', name: 'PalmPay'},
+        {code: '058', name: 'Guaranty Trust Bank'},
+        {code: '057', name: 'Zenith Bank'},
+        {code: '033', name: 'United Bank for Africa'},
+        {code: '011', name: 'First Bank of Nigeria'},
+        {code: '070', name: 'Fidelity Bank'},
+        {code: '035', name: 'Wema Bank'},
+        {code: '232', name: 'Sterling Bank'},
+      ].map((b) => ({
+        ...b,
+        logo: resolveKnownBankLogo(b.name, b.code),
+      })),
+    []
+  );
+
+  const [addBanks, setAddBanks] = useState<
+    Array<{code: string; name: string; logo?: string | null}>
+  >(popularBanks);
+  const [selectedAddBank, setSelectedAddBank] = useState<{
+    code: string;
+    name: string;
+    logo?: string | null;
+  }>(popularBanks[0]);
+  const [addBankPickerOpen, setAddBankPickerOpen] = useState(false);
+  const [addBankSearch, setAddBankSearch] = useState('');
+  const [addSenderName, setAddSenderName] = useState(userState.profile.fullName);
   const [addAmount, setAddAmount] = useState('5000');
   const [addFeedback, setAddFeedback] = useState<string | null>(null);
+  const [lastCreditTx, setLastCreditTx] = useState<TransactionRecord | null>(null);
+  const [isCrediting, setIsCrediting] = useState(false);
+
+  useEffect(() => {
+    if (route !== 'add-money') return;
+    let active = true;
+    fetch('/api/banks')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          payload: {
+            ok?: boolean;
+            banks?: Array<{code: string; name: string; logo?: string | null}>;
+          } | null
+        ) => {
+          if (!active || !payload?.ok || !Array.isArray(payload.banks) || payload.banks.length === 0) {
+            return;
+          }
+          const enriched = payload.banks.map((b) => ({
+            code: b.code,
+            name: b.name,
+            logo: b.logo ?? resolveKnownBankLogo(b.name, b.code),
+          }));
+          setAddBanks(enriched);
+          setSelectedAddBank((prev) => {
+            const match =
+              enriched.find((b) => b.name.toLowerCase() === prev.name.toLowerCase()) ??
+              enriched.find((b) => /moniepoint/i.test(b.name));
+            return match ?? prev;
+          });
+        }
+      )
+      .catch(() => {
+        // Keep popularBanks fallback offline
+      });
+    return () => {
+      active = false;
+    };
+  }, [route]);
 
   // Savings Bucket state
   const [savDir, setSavDir] = useState<'deposit' | 'withdraw'>('deposit');
@@ -880,6 +972,12 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   // ADD MONEY
   if (route === 'add-money') {
     const amtNum = Number(addAmount || '0');
+    const cleanSender = addSenderName.trim();
+    const canSubmitCredit = amtNum > 0 && cleanSender.length >= 2 && !isCrediting;
+    const filteredAddBanks = addBanks.filter((b) =>
+      b.name.toLowerCase().includes(addBankSearch.trim().toLowerCase())
+    );
+
     return (
       <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="Add Money" />
@@ -905,59 +1003,305 @@ export const BillsPages: React.FC<BillsPageProps> = ({
             <p className="text-xs text-zinc-500">{userState.profile.fullName}</p>
           </div>
 
-          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3">
-            <h2 className="text-sm font-bold text-[#111827]">
-              Instant Wallet Top-Up
-            </h2>
-            <p className="text-xs text-zinc-500">
-              Credit your OWealth wallet for transfers and bill payments.
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {[2000, 5000, 20000].map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setAddAmount(String(val))}
-                  className={`h-10 rounded-xl text-xs font-bold tabular-nums border ${
-                    amtNum === val
-                      ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
-                      : 'bg-[#F4F5F7] border-transparent text-[#111827]'
-                  }`}
-                >
-                  +₦{val.toLocaleString()}
-                </button>
-              ))}
+          <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3.5">
+            <div>
+              <h2 className="text-sm font-bold text-[#111827]">
+                Credit From Any Bank
+              </h2>
+              <p className="text-xs text-zinc-500 mt-0.5">
+                Pick a sender bank, enter sender name &amp; amount to credit your OPay account and generate a receipt.
+              </p>
             </div>
-            <input
-              type="number"
-              value={addAmount}
-              onChange={(e) => setAddAmount(e.target.value)}
-              className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-bold text-[#111827] outline-none tabular-nums"
-            />
+
+            {/* Select Bank Trigger */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-zinc-500">
+                Sender Bank
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddBankSearch('');
+                  setAddBankPickerOpen(true);
+                }}
+                className="w-full h-12 rounded-xl bg-[#F4F5F7] border border-zinc-200 hover:border-[#00B875] px-3 flex items-center justify-between gap-2.5 text-left transition"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <BankAvatarBadge
+                    bankName={selectedAddBank.name}
+                    logo={selectedAddBank.logo}
+                    singleLetterFallback
+                    size={28}
+                  />
+                  <span className="text-sm font-semibold text-[#111827] truncate">
+                    {selectedAddBank.name}
+                  </span>
+                </div>
+                <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
+              </button>
+
+              {/* Quick Bank Chips */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                {[
+                  'Moniepoint Microfinance Bank',
+                  'OPay',
+                  'Access Bank',
+                  'Kuda Bank',
+                  'PalmPay',
+                ].map((quickName) => {
+                  const found =
+                    addBanks.find(
+                      (b) => b.name.toLowerCase() === quickName.toLowerCase()
+                    ) ??
+                    addBanks.find((b) =>
+                      b.name.toLowerCase().includes(quickName.split(' ')[0].toLowerCase())
+                    );
+                  if (!found) return null;
+                  const active = found.name === selectedAddBank.name;
+                  return (
+                    <button
+                      key={quickName}
+                      type="button"
+                      onClick={() => setSelectedAddBank(found)}
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                        active
+                          ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
+                          : 'bg-[#F4F5F7] text-zinc-600 border-transparent'
+                      }`}
+                    >
+                      {quickName.replace(' Microfinance Bank', ' MFB').replace(' Bank', '')}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sender Name */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="add-money-sender-name"
+                className="block text-xs font-semibold text-zinc-500"
+              >
+                Sender Name
+              </label>
+              <input
+                id="add-money-sender-name"
+                type="text"
+                value={addSenderName}
+                onChange={(e) => setAddSenderName(e.target.value)}
+                placeholder="e.g. SAMUEL DAVE"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-semibold text-[#111827] outline-none"
+              />
+            </div>
+
+            {/* Amount Presets & Input */}
+            <div className="space-y-2">
+              <label
+                htmlFor="add-money-amount"
+                className="block text-xs font-semibold text-zinc-500"
+              >
+                Amount
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[2000, 5000, 20000].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setAddAmount(String(val))}
+                    className={`h-10 rounded-xl text-xs font-bold tabular-nums border ${
+                      amtNum === val
+                        ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
+                        : 'bg-[#F4F5F7] border-transparent text-[#111827]'
+                    }`}
+                  >
+                    +₦{val.toLocaleString()}
+                  </button>
+                ))}
+              </div>
+              <input
+                id="add-money-amount"
+                type="number"
+                value={addAmount}
+                onChange={(e) => setAddAmount(e.target.value)}
+                placeholder="Enter amount"
+                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm font-bold text-[#111827] outline-none tabular-nums"
+              />
+            </div>
+
             <button
               type="button"
-              disabled={amtNum <= 0}
-              onClick={() => {
-                onSimulatedCredit(
-                  amtNum,
-                  'Wallet Top-up',
-                  'OPay Top-Up'
-                );
-                setAddFeedback(
-                  `Credited ${formatNaira(amtNum)} to your wallet balance!`
-                );
+              disabled={!canSubmitCredit}
+              onClick={async () => {
+                setIsCrediting(true);
+                setAddFeedback(null);
+                try {
+                  const createdTx = await onSimulatedCredit(
+                    amtNum,
+                    `Transfer from ${cleanSender}`,
+                    cleanSender,
+                    selectedAddBank.name,
+                    selectedAddBank.logo
+                  );
+                  if (createdTx) {
+                    setLastCreditTx(createdTx);
+                  }
+                  setAddFeedback(
+                    `Credited ${formatNaira(amtNum)} from ${cleanSender} (${selectedAddBank.name}).`
+                  );
+                } finally {
+                  setIsCrediting(false);
+                }
               }}
               className="w-full h-12 rounded-full bg-[#00B875] disabled:opacity-40 text-white font-bold text-sm hover:brightness-95 transition"
             >
-              Add {amtNum > 0 ? formatNaira(amtNum) : ''} Now
+              {isCrediting
+                ? 'Crediting...'
+                : `Add ${amtNum > 0 ? formatNaira(amtNum) : ''} Now`}
             </button>
-            {addFeedback && (
+
+            {addFeedback && !lastCreditTx && (
               <p className="text-xs text-[#00A86B] font-semibold text-center">
                 {addFeedback}
               </p>
             )}
           </div>
+
+          {/* Generated Credit Receipt Card */}
+          {lastCreditTx && (
+            <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-3 border border-[#00B875]/30">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="w-5 h-5 text-[#00B875] shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-[#111827]">
+                    Credit Successful · {formatNaira(lastCreditTx.amount)}
+                  </p>
+                  <p className="text-xs text-zinc-500 truncate">
+                    From {lastCreditTx.senderName} · {lastCreditTx.senderBank}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F4F5F7] px-3 py-2.5 text-xs space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-zinc-500 shrink-0">Transaction No.</span>
+                  <span className="font-semibold text-[#111827] tabular-nums text-right break-all">
+                    {lastCreditTx.reference}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-500">Notification</span>
+                  <span className="font-semibold text-[#00A86B]">
+                    Will pop up on Home Dashboard
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenCreditReceipt?.(lastCreditTx)}
+                  className="h-10 rounded-full bg-[#E7FBF2] text-[#00A86B] font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-[#D4F6E6] transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>View Receipt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="h-10 rounded-full bg-[#00B875] text-white font-bold text-xs hover:brightness-95 transition"
+                >
+                  Go to Dashboard
+                </button>
+              </div>
+              {onOpenCreditDetails && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCreditDetails(lastCreditTx)}
+                  className="w-full text-center text-xs font-semibold text-zinc-500 hover:text-[#111827] py-1"
+                >
+                  View Full Transaction Details
+                </button>
+              )}
+            </div>
+          )}
         </div>
+
+        {/* Select Bank Modal */}
+        {addBankPickerOpen && (
+          <div
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+              <div className="px-4 py-3.5 border-b border-zinc-100 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#111827]">
+                  Select Sender Bank
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setAddBankPickerOpen(false)}
+                  aria-label="Close bank picker"
+                  className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-500"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-3 border-b border-zinc-100">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={addBankSearch}
+                    onChange={(e) => setAddBankSearch(e.target.value)}
+                    placeholder="Search bank (Moniepoint, OPay, Access, Kuda...)"
+                    className="w-full h-10 rounded-xl bg-[#F4F5F7] pl-9 pr-3 text-xs font-medium text-[#111827] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-zinc-100">
+                {filteredAddBanks.map((bank) => {
+                  const isSelected = bank.name === selectedAddBank.name;
+                  return (
+                    <button
+                      key={`${bank.code}-${bank.name}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAddBank(bank);
+                        setAddBankPickerOpen(false);
+                      }}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition ${
+                        isSelected ? 'bg-[#E7FBF2]' : 'hover:bg-zinc-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <BankAvatarBadge
+                          bankName={bank.name}
+                          logo={bank.logo}
+                          singleLetterFallback
+                          size={32}
+                        />
+                        <span className="text-sm font-semibold text-[#111827] truncate">
+                          {bank.name}
+                        </span>
+                      </div>
+                      {isSelected && (
+                        <CheckCircle2 className="w-4 h-4 text-[#00B875] shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+                {filteredAddBanks.length === 0 && (
+                  <p className="p-6 text-center text-xs text-zinc-500">
+                    No matching bank found.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

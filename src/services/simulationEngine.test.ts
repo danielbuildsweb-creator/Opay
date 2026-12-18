@@ -6,6 +6,7 @@ import {
   clearProcessedKeysForTest,
   executeSavingsMove,
   executeSimulatedCredit,
+  executeSimulatedCreditWithTx,
   executeSimulatedDebit,
   getAvailableBalance,
   getDailyEarnedAmount,
@@ -152,4 +153,90 @@ test('getDailyEarnedAmount computes realistic non-zero earnings when balance exi
   user.balances.owealth = 0;
   assert.equal(getDailyEarnedAmount(user), 0);
 });
+
+test('executeSimulatedCreditWithTx records sender bank, sender name, and generates a receipt transaction', () => {
+  const initial = createDefaultUserState();
+  const {nextState, transaction} = executeSimulatedCreditWithTx(
+    initial,
+    5000,
+    'Transfer from SAMUEL DAVE',
+    'SAMUEL DAVE',
+    'Moniepoint Microfinance Bank'
+  );
+
+  assert.ok(transaction);
+  assert.equal(transaction.direction, 'in');
+  assert.equal(transaction.amount, 5000);
+  assert.equal(transaction.senderName, 'SAMUEL DAVE');
+  assert.equal(transaction.senderBank, 'Moniepoint Microfinance Bank');
+  assert.match(transaction.senderAccount, /^\d{10}$/);
+  assert.equal(getAvailableBalance(nextState), 15000);
+  assert.equal(nextState.notifications[0].title, 'Credit Alert');
+  assert.match(nextState.notifications[0].body, /SAMUEL DAVE/);
+  assert.match(nextState.notifications[0].body, /Moniepoint Microfinance Bank/);
+});
+
+test('consecutive debits, credits, and savings transactions generate unique references and session IDs', () => {
+  clearProcessedKeysForTest();
+  const initial = createDefaultUserState();
+
+  const debit1 = executeSimulatedDebit(initial, {
+    idempotencyKey: 'uniq-debit-1',
+    pinAttempt: '1234',
+    category: 'Transfer',
+    title: 'Transfer 1',
+    amount: 200,
+    fee: 0,
+    vat: 0,
+    recipientName: 'ADEOLA FIKAYO OGUNLEYE',
+    recipientAccount: '0123456789',
+    recipientBank: 'Access Bank',
+    cashbackEarned: 5,
+  });
+  assert.equal(debit1.ok, true);
+
+  const debit2 = executeSimulatedDebit(debit1.nextState, {
+    idempotencyKey: 'uniq-debit-2',
+    pinAttempt: '1234',
+    category: 'Airtime',
+    title: 'MTN Airtime',
+    amount: 100,
+    fee: 0,
+    vat: 0,
+    recipientName: '08012345678',
+    recipientAccount: '08012345678',
+    recipientBank: 'MTN',
+  });
+  assert.equal(debit2.ok, true);
+
+  const credit1 = executeSimulatedCreditWithTx(
+    debit2.nextState,
+    1000,
+    'Transfer from TEST',
+    'TEST SENDER',
+    'Kuda Bank'
+  );
+  const credit2 = executeSimulatedCreditWithTx(
+    credit1.nextState,
+    1500,
+    'Transfer from TEST 2',
+    'TEST SENDER 2',
+    'OPay'
+  );
+  const savings1 = executeSavingsMove(credit2.nextState, 'safeBox', 'deposit', 250);
+  assert.equal(savings1.ok, true);
+
+  const newRefs = savings1.nextState.transactions
+    .slice(0, 6)
+    .map((tx) => tx.reference);
+  const newSessions = savings1.nextState.transactions
+    .slice(0, 6)
+    .map((tx) => tx.sessionId);
+
+  assert.equal(new Set(newRefs).size, 6);
+  assert.equal(new Set(newSessions).size, 6);
+  for (const r of newRefs) assert.match(r, /^[1-9]\d{23}$/);
+  for (const s of newSessions) assert.match(s, /^[1-9]\d{29}$/);
+});
+
 

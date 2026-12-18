@@ -116,20 +116,56 @@ export function formatShortTimelineTime(iso: string): string {
   return `${mo}-${day} ${hh}:${mm}:${ss}`;
 }
 
-export function generateTransactionRef(now = new Date()): string {
-  const yy = String(now.getFullYear()).slice(-2);
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const rand = Array.from({length: 18}, () => Math.floor(Math.random() * 10)).join('');
-  return `${yy}${mm}${dd}${rand}`;
+function generateRandomDigits(length: number): string {
+  const digits: string[] = [];
+  const cryptoObj =
+    typeof globalThis !== 'undefined' &&
+    typeof globalThis.crypto?.getRandomValues === 'function'
+      ? globalThis.crypto
+      : null;
+
+  if (cryptoObj) {
+    const buf = new Uint32Array(length);
+    cryptoObj.getRandomValues(buf);
+    for (let i = 0; i < length; i++) {
+      // First digit non-zero (1-9), remaining digits 0-9
+      digits.push(String(i === 0 ? (buf[i] % 9) + 1 : buf[i] % 10));
+    }
+    return digits.join('');
+  }
+
+  for (let i = 0; i < length; i++) {
+    digits.push(
+      String(
+        i === 0
+          ? Math.floor(1 + Math.random() * 9)
+          : Math.floor(Math.random() * 10)
+      )
+    );
+  }
+  return digits.join('');
 }
 
-export function generateSessionId(now = new Date()): string {
-  const yy = String(now.getFullYear()).slice(-2);
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const rand = Array.from({length: 18}, () => Math.floor(Math.random() * 10)).join('');
-  return `100004${yy}${mm}${dd}${rand}`;
+export function generateTransactionRef(
+  _now = new Date(),
+  existingRefs?: ReadonlySet<string>
+): string {
+  let candidate = generateRandomDigits(24);
+  while (existingRefs?.has(candidate)) {
+    candidate = generateRandomDigits(24);
+  }
+  return candidate;
+}
+
+export function generateSessionId(
+  _now = new Date(),
+  existingSessions?: ReadonlySet<string>
+): string {
+  let candidate = generateRandomDigits(30);
+  while (existingSessions?.has(candidate)) {
+    candidate = generateRandomDigits(30);
+  }
+  return candidate;
 }
 
 export function generateElectricityToken(): string {
