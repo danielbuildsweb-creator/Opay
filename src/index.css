@@ -14,7 +14,7 @@
 
   html,
   body {
-    font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans', 'Segoe UI', sans-serif;
     background-color: #F4F5F7;
     color: #111827;
     overscroll-behavior-y: contain;

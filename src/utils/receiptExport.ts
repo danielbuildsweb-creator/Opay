@@ -179,9 +179,9 @@ export function renderReceiptToCanvas(
   const valueMaxW = 450;
 
   // Measure and wrap rows first to calculate exact ticket height
-  ctx.font = '600 22px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   const recipientNameLines = wrapTextLines(ctx, tx.recipientName, valueMaxW, 12.5);
-  ctx.font = '500 21px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   const recipientSubLines = wrapTextLines(
     ctx,
     `${tx.recipientBank} | ${tx.recipientAccount}`,
@@ -189,9 +189,9 @@ export function renderReceiptToCanvas(
     11.5
   );
 
-  ctx.font = '600 22px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   const senderNameLines = wrapTextLines(ctx, tx.senderName, valueMaxW, 12.5);
-  ctx.font = '500 21px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   const senderSubLines = wrapTextLines(
     ctx,
     `${tx.senderBank} | ${maskPhoneDisplay(tx.senderAccount)}`,
@@ -223,7 +223,7 @@ export function renderReceiptToCanvas(
     });
   }
 
-  ctx.font = '600 22px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   computedRows.push({
     label: 'Transaction No.',
     primaryLines: wrapTextLines(ctx, tx.reference, valueMaxW, 12.5),
@@ -237,7 +237,7 @@ export function renderReceiptToCanvas(
 
   const footerText =
     'Enjoy a better life with OPay. Get free transfers, withdrawals, bill payments, instant loans, and good annual interest On your savings. OPay is licensed by the Central Bank of Nigeria and insured by the NDIC.';
-  ctx.font = '400 20px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '400 20px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   const footerLines = wrapTextLines(ctx, footerText, innerW, 10.5);
 
   const headerBottomY = cardY + 278;
@@ -280,7 +280,7 @@ export function renderReceiptToCanvas(
     ctx.clip();
   }
   ctx.fillStyle = palette.watermark;
-  ctx.font = '800 38px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '800 38px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.translate(cardX + cardW / 2, cardY + cardH / 2);
   ctx.rotate(-0.22);
@@ -296,11 +296,11 @@ export function renderReceiptToCanvas(
 
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.brandText;
-  ctx.font = '800 32px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '800 32px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   ctx.fillText('Pay', leftX + 44, cardY + 68);
 
   ctx.fillStyle = palette.headerSubtitle;
-  ctx.font = '600 22px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('Transaction Receipt', rightX, cardY + 65);
 
@@ -308,15 +308,15 @@ export function renderReceiptToCanvas(
   ctx.textAlign = 'center';
   ctx.fillStyle =
     tx.status === 'Successful' ? palette.amountSuccess : palette.amountFail;
-  ctx.font = '800 54px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '800 54px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   ctx.fillText(formatNaira(tx.amount), width / 2, cardY + 154);
 
   ctx.fillStyle = palette.primaryText;
-  ctx.font = '700 27px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '700 27px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   ctx.fillText(tx.status, width / 2, cardY + 200);
 
   ctx.fillStyle = palette.mutedText;
-  ctx.font = '500 21px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   ctx.fillText(formatReceiptDateTime(tx.createdAt), width / 2, cardY + 238);
 
   // First Dashed Divider
@@ -334,12 +334,12 @@ export function renderReceiptToCanvas(
   for (const row of computedRows) {
     ctx.textAlign = 'left';
     ctx.fillStyle = palette.mutedText;
-    ctx.font = '500 21px "Plus Jakarta Sans", "DM Sans", sans-serif';
+    ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
     ctx.fillText(row.label, leftX, y);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = row.primaryColor ?? palette.primaryText;
-    ctx.font = row.primaryFont ?? '600 22px "Plus Jakarta Sans", "DM Sans", sans-serif';
+    ctx.font = row.primaryFont ?? '600 22px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
     row.primaryLines.forEach((line, idx) => {
       ctx.fillText(line, rightX, y + idx * 30);
     });
@@ -348,7 +348,7 @@ export function renderReceiptToCanvas(
     if (row.secondaryLines.length > 0) {
       blockOffset += 6;
       ctx.fillStyle = palette.mutedText;
-      ctx.font = '500 21px "Plus Jakarta Sans", "DM Sans", sans-serif';
+      ctx.font = '500 21px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
       row.secondaryLines.forEach((line, idx) => {
         ctx.fillText(line, rightX, y + blockOffset + idx * 28);
       });
@@ -371,7 +371,7 @@ export function renderReceiptToCanvas(
   // Regulatory Footer
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.mutedText;
-  ctx.font = '400 20px "Plus Jakarta Sans", "DM Sans", sans-serif';
+  ctx.font = '400 20px -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif';
   footerLines.forEach((line, idx) => {
     ctx.fillText(line, leftX, footerStartY + idx * 30);
   });

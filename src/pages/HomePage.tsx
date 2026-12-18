@@ -450,11 +450,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="mt-1.5 flex items-baseline gap-1.5 text-left group"
           >
             {hide ? (
-              <span className="text-[28px] leading-tight font-extrabold tracking-tight tabular-nums text-[#0B1411]">
+              <span className="text-[28px] leading-tight font-bold tracking-tight tabular-nums text-[#0B1411]">
                 ****
               </span>
             ) : (
-              <span className="leading-tight font-extrabold tracking-tight tabular-nums text-[#0B1411]">
+              <span className="leading-tight font-bold tracking-tight tabular-nums text-[#0B1411]">
                 <span className="text-[28px]">{balParts.major}</span>
                 <span className="text-[20px]">{balParts.minor}</span>
               </span>
@@ -464,7 +464,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           <p className="mt-2 text-xs text-[#0D1613]/75 tabular-nums">
             Earned{' '}
-            <strong className="font-bold text-[#0D1613]">
+            <strong className="font-semibold text-[#0D1613]">
               {hide ? '****' : `+${formatNaira(earnedToday)}`}
             </strong>
           </p>
