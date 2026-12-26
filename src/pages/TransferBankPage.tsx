@@ -87,7 +87,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [amountError, setAmountError] = useState<string | null>(null);
 
-  // Load bank list strictly from /api/banks (Monnify /api/v1/banks) — never use hardcoded bank lists
+  // Load bank list strictly from /api/banks (Paystack GET /bank) — never use hardcoded bank lists
   const loadBanks = useCallback(async () => {
     setBanksLoading(true);
     setBanksError(null);
@@ -103,7 +103,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
         setBanks([]);
         setSelectedBank(null);
         setBanksError(
-          payload?.error || `Unable to load bank list from Monnify (HTTP ${res.status}).`
+          payload?.error || `Unable to load bank list from Paystack (HTTP ${res.status}).`
         );
         return;
       }
@@ -151,7 +151,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
     } catch {
       setBanks([]);
       setSelectedBank(null);
-      setBanksError('Network error while loading bank list from Monnify.');
+      setBanksError('Network error while loading bank list from Paystack.');
     } finally {
       setBanksLoading(false);
     }
@@ -278,7 +278,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
           setResolvedLookup(null);
           setLookupStatus('error');
           setLookupError('Network error, try again.');
-          setLookupErrorMeta({code: 'MONNIFY_NETWORK_ERROR'});
+          setLookupErrorMeta({code: 'PAYSTACK_NETWORK_ERROR'});
         }
       }
     })();
@@ -663,7 +663,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
               <div className="flex items-center gap-2.5 text-zinc-500">
                 <Loader2 className="w-4 h-4 animate-spin text-[#00B875]" />
                 <span className="text-sm font-medium">
-                  Loading banks from Monnify...
+                  Loading banks...
                 </span>
               </div>
             ) : selectedBank ? (
@@ -692,9 +692,9 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
               role="alert"
               className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold bg-rose-50 text-rose-700"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span className="truncate">{banksError}</span>
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="leading-snug">{banksError}</span>
               </div>
               <button
                 type="button"
@@ -1024,7 +1024,7 @@ export const TransferBankPage: React.FC<TransferBankPageProps> = ({
             <div className="overflow-y-auto divide-y divide-zinc-100">
               {banks.length === 0 ? (
                 <p className="py-6 text-center text-xs text-zinc-500">
-                  {banksLoading ? 'Loading Monnify banks...' : 'Bank list unavailable.'}
+                  {banksLoading ? 'Loading banks...' : 'Bank list unavailable.'}
                 </p>
               ) : (
                 banks.map((bank) => (

@@ -1,0 +1,158 @@
+name: Build Signed Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24 (required by Capacitor 9)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21 (required by Capacitor 9 Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Add Android platform if missing and sync Capacitor
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Verify signing secrets and decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing one or more required GitHub Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > /tmp/release-keystore.jks
+          if [ ! -s /tmp/release-keystore.jks ]; then
+            echo "::error::Decoded keystore is empty. Check ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+
+      - name: Configure incrementing versionCode and release signing
+        env:
+          BUILD_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const gradlePath = "android/app/build.gradle";
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            const versionCode = Number(process.env.BUILD_RUN_NUMBER || 1);
+            const versionName = `1.0.${versionCode}`;
+
+            if (/versionCode\s+\d+/.test(gradle)) {
+              gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+            } else {
+              throw new Error("Could not find versionCode in android/app/build.gradle");
+            }
+
+            if (/versionName\s+"[^"]*"/.test(gradle)) {
+              gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${versionName}"`);
+            }
+
+            if (!gradle.includes("signingConfigs {")) {
+              const signingBlock = `    signingConfigs {
+        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+    buildTypes {`;
+              if (!/\n\s*buildTypes\s*\{/.test(gradle)) {
+                throw new Error("Could not find buildTypes block in android/app/build.gradle");
+              }
+              gradle = gradle.replace(/(\n)\s*buildTypes\s*\{/, `$1${signingBlock}`);
+            }
+
+            if (!gradle.includes("signingConfig signingConfigs.release")) {
+              const releaseBlockRegex = /(buildTypes\s*\{\s*\r?\n\s*release\s*\{)/;
+              if (!releaseBlockRegex.test(gradle)) {
+                throw new Error("Could not find buildTypes.release block in android/app/build.gradle");
+              }
+              gradle = gradle.replace(
+                releaseBlockRegex,
+                "$1\n            signingConfig signingConfigs.release"
+              );
+            }
+
+            fs.writeFileSync(gradlePath, gradle, "utf8");
+          '
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+      - name: Build signed release APK with Gradle
+        env:
+          ANDROID_KEYSTORE_PATH: /tmp/release-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f /tmp/release-keystore.jks
+
+      - name: Prepare and verify signed APK artifact
+        env:
+          BUILD_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p apk-output
+          APK_FILE=$(find android/app/build/outputs/apk/release -maxdepth 1 -name "*.apk" ! -name "*-unsigned.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "::error::No signed release APK was generated."
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name "apksigner" | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose "$APK_FILE"
+          fi
+          cp "$APK_FILE" "apk-output/OPay-v1.0.${BUILD_RUN_NUMBER}.apk"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OPay-android-apk-build-${{ github.run_number }}
+          path: apk-output/*.apk
+          if-no-files-found: error
+          retention-days: 30

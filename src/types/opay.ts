@@ -29,7 +29,7 @@ export type SubRoute =
   | 'security-center'
   | 'account-limits'
   | 'savings-bucket'
-  | 'monnify-enquiry';
+  | 'bank-enquiry';
 
 export type TransactionCategory =
   | 'Transfer'

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bell,
   Camera,
+  Check,
   CheckCheck,
   ChevronRight,
   Copy,
@@ -12,6 +13,7 @@ import {
   Info,
   Lock,
   Moon,
+  Pencil,
   RotateCcw,
   ScanFace,
   ShieldCheck,
@@ -29,6 +31,14 @@ import {
 } from '../types/opay';
 import {maskEmailDisplay, maskPhoneDisplay} from '../utils/format';
 import {
+  EditableProfileField,
+  formatDobDisplay,
+  GENDER_OPTIONS,
+  normalizeAccountNumberInput,
+  TIER_OPTIONS,
+  validateProfileFieldUpdate,
+} from '../utils/profileEdit';
+import {
   detectBiometricPlatform,
   enrollDeviceBiometrics,
   isBiometricEnrolled,
@@ -40,6 +50,7 @@ import {PWAInstallButton} from '../components/PWAInstallBanner';
 interface ProfileAndSettingsProps {
   route: SubRoute;
   userState: PersistedUserState;
+  existingPhones?: string[];
   onBack: () => void;
   onUpdateProfile: (next: UserProfile) => Promise<void>;
   onUpdateSettings: (next: AppSettings) => Promise<void>;
@@ -53,6 +64,7 @@ interface ProfileAndSettingsProps {
 export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   route,
   userState,
+  existingPhones = [],
   onBack,
   onUpdateProfile,
   onUpdateSettings,
@@ -68,9 +80,11 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   const biometricEnrolled = isBiometricEnrolled(userState);
   const {isInstallable, isInstalled, install: installPwa} = usePWAInstall();
   const [editField, setEditField] = useState<
-    null | 'nickname' | 'email' | 'address' | 'pin' | 'password'
+    null | EditableProfileField | 'pin' | 'password'
   >(null);
   const [fieldVal, setFieldVal] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [notifFilter, setNotifFilter] = useState<
     'All' | AppNotification['category']
@@ -143,6 +157,59 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
   // MY PROFILE
   if (route === 'profile') {
     const p = userState.profile;
+    const openProfileEditor = (
+      field: EditableProfileField,
+      initialVal: string
+    ) => {
+      setEditError(null);
+      setFieldVal(initialVal);
+      setEditField(field);
+    };
+
+    const fieldLabelMap: Record<EditableProfileField, string> = {
+      accountNumber: 'OPay Account Number',
+      tier: 'Account Tier',
+      fullName: 'Full Name',
+      phone: 'Mobile Number',
+      nickname: 'Nickname',
+      gender: 'Gender',
+      dob: 'Date of Birth',
+      email: 'Email Address',
+      address: 'Residential Address',
+    };
+
+    const tierLimitsSummary: Record<UserProfile['tier'], string> = {
+      1: 'Single: ₦50,000 · Daily: ₦200,000',
+      2: 'Single: ₦200,000 · Daily: ₦1,000,000',
+      3: 'Single: ₦5,000,000 · Daily: ₦25,000,000',
+    };
+
+    const saveProfileEdit = async (overrideVal?: string | number) => {
+      if (!editField || editField === 'pin' || editField === 'password') return;
+      const valToValidate =
+        overrideVal !== undefined ? overrideVal : fieldVal;
+      const result = validateProfileFieldUpdate(
+        editField,
+        valToValidate,
+        p,
+        existingPhones
+      );
+      if (!result.ok) {
+        setEditError(result.error);
+        return;
+      }
+      setSavingEdit(true);
+      setEditError(null);
+      try {
+        await onUpdateProfile({...p, ...result.patch});
+        const label = fieldLabelMap[editField];
+        setEditField(null);
+        notifyStatus(`${label} updated.`);
+      } finally {
+        setSavingEdit(false);
+      }
+    };
+
     return (
       <div className="min-h-full bg-[#F4F5F7] text-[#111827] pb-8">
         <Header title="My Profile" />
@@ -156,7 +223,10 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           {/* Avatar & Account Number Card */}
           <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-5 space-y-4">
             <div className="flex flex-col items-center">
-              <label className="relative cursor-pointer group">
+              <label
+                aria-label="Change profile photo"
+                className="relative cursor-pointer group"
+              >
                 <div className="w-18 h-18 rounded-full bg-gradient-to-br from-[#00B875] to-emerald-700 flex items-center justify-center text-xl font-extrabold text-white overflow-hidden border-2 border-[#E7FBF2]">
                   {p.avatarUrl ? (
                     <img
@@ -190,39 +260,79 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   }}
                 />
               </label>
-              <p className="mt-2.5 text-base font-bold text-[#111827]">{p.nickname}</p>
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-zinc-100 text-sm">
-              <span className="text-zinc-500">OPay Account Number</span>
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(p.accountNumber);
-                  notifyStatus('Account number copied.');
-                }}
-                className="inline-flex items-center gap-1.5 font-semibold text-[#111827] tabular-nums"
+                onClick={() => openProfileEditor('nickname', p.nickname)}
+                className="mt-2.5 text-base font-bold text-[#111827] inline-flex items-center gap-1 hover:text-[#00A86B] transition"
               >
-                <span>{p.accountNumber}</span>
-                <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                <span>{p.nickname}</span>
               </button>
+              {p.avatarUrl && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onUpdateProfile({...p, avatarUrl: undefined});
+                    notifyStatus('Profile photo removed.');
+                  }}
+                  className="mt-1 text-[11px] font-semibold text-rose-500 hover:underline"
+                >
+                  Remove Photo
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-zinc-100 text-sm gap-2">
+              <span className="text-zinc-500">OPay Account Number</span>
+              <div className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Edit OPay Account Number"
+                  onClick={() =>
+                    openProfileEditor('accountNumber', p.accountNumber)
+                  }
+                  className="inline-flex items-center gap-1 font-semibold text-[#111827] tabular-nums hover:text-[#00A86B] transition"
+                >
+                  <span>{p.accountNumber}</span>
+                  <Pencil className="w-3.5 h-3.5 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Copy OPay Account Number"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(p.accountNumber)
+                      ?.catch(() => {});
+                    notifyStatus('Account number copied.');
+                  }}
+                  className="p-1 rounded-md hover:bg-zinc-100 text-zinc-400 hover:text-[#111827] transition"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center justify-between text-sm">
               <span className="text-zinc-500">Account Tier</span>
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[#E7FBF2] px-2.5 py-0.5 text-xs font-bold text-[#00A86B]">
-                  Tier {p.tier}
-                </span>
+                <button
+                  type="button"
+                  aria-label="Edit Account Tier"
+                  onClick={() => openProfileEditor('tier', String(p.tier))}
+                  className="rounded-full bg-[#E7FBF2] px-2.5 py-0.5 text-xs font-bold text-[#00A86B] inline-flex items-center gap-1 hover:brightness-95 transition"
+                >
+                  <span>Tier {p.tier}</span>
+                  <ChevronRight className="w-3 h-3" />
+                </button>
                 {p.tier < 3 && (
                   <button
                     type="button"
                     onClick={async () => {
+                      const nextTier = (p.tier + 1) as 1 | 2 | 3;
                       await onUpdateProfile({
                         ...p,
-                        tier: (p.tier + 1) as 1 | 2 | 3,
+                        tier: nextTier,
                       });
-                      notifyStatus(`KYC upgraded to Tier ${p.tier + 1}!`);
+                      notifyStatus(`KYC upgraded to Tier ${nextTier}!`);
                     }}
                     className="rounded-full bg-rose-50 text-rose-500 border border-rose-200 text-xs font-bold px-2.5 py-0.5"
                   >
@@ -235,26 +345,33 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
 
           {/* Personal Info Rows */}
           <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] divide-y divide-zinc-100 text-sm">
-            <div className="px-4 py-3.5 flex items-start justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => openProfileEditor('fullName', p.fullName)}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-zinc-50 transition"
+            >
               <span className="text-zinc-500 shrink-0">Full Name</span>
-              <span className="font-semibold text-right text-[#111827]">
-                {p.fullName}
+              <span className="inline-flex items-center gap-1 font-semibold text-right text-[#111827] min-w-0">
+                <span className="truncate">{p.fullName}</span>
+                <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
               </span>
-            </div>
-
-            <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-              <span className="text-zinc-500">Mobile Number</span>
-              <span className="font-semibold text-[#111827] tabular-nums">
-                +234{p.phone}
-              </span>
-            </div>
+            </button>
 
             <button
               type="button"
-              onClick={() => {
-                setEditField('nickname');
-                setFieldVal(p.nickname);
-              }}
+              onClick={() => openProfileEditor('phone', p.phone)}
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-zinc-50 transition"
+            >
+              <span className="text-zinc-500">Mobile Number</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-[#111827] tabular-nums">
+                <span>+234{p.phone}</span>
+                <ChevronRight className="w-4 h-4 text-zinc-400 shrink-0" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openProfileEditor('nickname', p.nickname)}
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
             >
               <span className="text-zinc-500">Nickname</span>
@@ -264,32 +381,30 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               </span>
             </button>
 
-            <div className="px-4 py-3.5 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => openProfileEditor('gender', p.gender)}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
+            >
               <span className="text-zinc-500">Gender</span>
-              <span className="font-semibold text-[#111827]">{p.gender}</span>
-            </div>
-
-            <div className="px-4 py-3.5 flex items-center justify-between">
-              <span className="text-zinc-500">Date of birth</span>
-              <span className="font-semibold text-[#111827] tabular-nums">
-                **-**-{p.dob.slice(-2)}
+              <span className="inline-flex items-center gap-1 font-semibold text-[#111827]">
+                <span>{p.gender}</span>
+                <ChevronRight className="w-4 h-4 text-zinc-400" />
               </span>
-            </div>
+            </button>
 
             <button
               type="button"
-              onClick={() => {
-                setEditField('email');
-                setFieldVal(p.email);
-              }}
+              onClick={() => openProfileEditor('dob', p.dob)}
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
             >
-              <span className="text-zinc-500">Email</span>
-              <span className="inline-flex items-center gap-1 text-[#111827] font-semibold">
+              <span className="text-zinc-500">Date of birth</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-[#111827] tabular-nums">
                 <span>
-                  {userState.settings.privacyMaskDetails
-                    ? maskEmailDisplay(p.email)
-                    : maskEmailDisplay(p.email)}
+                  {formatDobDisplay(
+                    p.dob,
+                    userState.settings.privacyMaskDetails
+                  )}
                 </span>
                 <ChevronRight className="w-4 h-4 text-zinc-400" />
               </span>
@@ -297,10 +412,23 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setEditField('address');
-                setFieldVal(p.address);
-              }}
+              onClick={() => openProfileEditor('email', p.email)}
+              className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
+            >
+              <span className="text-zinc-500">Email</span>
+              <span className="inline-flex items-center gap-1 text-[#111827] font-semibold">
+                <span>
+                  {userState.settings.privacyMaskDetails
+                    ? maskEmailDisplay(p.email)
+                    : p.email}
+                </span>
+                <ChevronRight className="w-4 h-4 text-zinc-400" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openProfileEditor('address', p.address)}
               className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-zinc-50 transition"
             >
               <span className="text-zinc-500">Address</span>
@@ -323,39 +451,159 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           </button>
         </div>
 
-        {editField && (
+        {editField && editField !== 'pin' && editField !== 'password' && (
           <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
             <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-100 p-5 text-[#111827] shadow-xl">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold capitalize">
-                  Update {editField}
+                <h3 className="text-base font-bold">
+                  Update {fieldLabelMap[editField]}
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setEditField(null)}
+                  aria-label="Close edit modal"
+                  onClick={() => {
+                    setEditField(null);
+                    setEditError(null);
+                  }}
                   className="p-1 rounded-full hover:bg-zinc-100 text-zinc-500"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <input
-                type="text"
-                value={fieldVal}
-                onChange={(e) => setFieldVal(e.target.value)}
-                className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none"
-              />
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!fieldVal.trim()) return;
-                  await onUpdateProfile({...p, [editField]: fieldVal.trim()});
-                  setEditField(null);
-                  notifyStatus(`Updated ${editField} in local profile.`);
-                }}
-                className="mt-4 w-full h-11 rounded-full bg-[#00B875] text-white font-bold text-sm hover:brightness-95 transition"
-              >
-                Save Changes
-              </button>
+
+              {editField === 'gender' ? (
+                <div className="space-y-2">
+                  {GENDER_OPTIONS.map((opt) => {
+                    const selected = fieldVal === opt;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => saveProfileEdit(opt)}
+                        className={`w-full px-4 py-3 rounded-xl border text-left text-sm font-semibold flex items-center justify-between transition ${
+                          selected
+                            ? 'bg-[#E7FBF2] border-[#00B875] text-[#008A54]'
+                            : 'bg-[#F4F5F7] border-zinc-200 text-[#111827] hover:bg-zinc-100'
+                        }`}
+                      >
+                        <span>{opt}</span>
+                        {selected && <Check className="w-4 h-4" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : editField === 'tier' ? (
+                <div className="space-y-2">
+                  {TIER_OPTIONS.map((tierOpt) => {
+                    const selected = Number(fieldVal) === tierOpt;
+                    return (
+                      <button
+                        key={tierOpt}
+                        type="button"
+                        onClick={() => saveProfileEdit(tierOpt)}
+                        className={`w-full px-4 py-3 rounded-xl border text-left flex items-center justify-between transition ${
+                          selected
+                            ? 'bg-[#E7FBF2] border-[#00B875] text-[#008A54]'
+                            : 'bg-[#F4F5F7] border-zinc-200 text-[#111827] hover:bg-zinc-100'
+                        }`}
+                      >
+                        <div>
+                          <p className="text-sm font-bold">Tier {tierOpt}</p>
+                          <p className="text-[11px] text-zinc-500 mt-0.5">
+                            {tierLimitsSummary[tierOpt]}
+                          </p>
+                        </div>
+                        {selected && <Check className="w-4 h-4 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void saveProfileEdit();
+                  }}
+                >
+                  <label
+                    htmlFor="profile-edit-input"
+                    className="block text-xs font-medium text-zinc-500 mb-1.5"
+                  >
+                    {fieldLabelMap[editField]}
+                  </label>
+                  {editField === 'phone' ? (
+                    <div className="flex items-center rounded-xl bg-[#F4F5F7] border border-zinc-200 focus-within:border-[#00B875] overflow-hidden">
+                      <span className="px-3 text-sm font-bold text-zinc-500 border-r border-zinc-200">
+                        +234
+                      </span>
+                      <input
+                        id="profile-edit-input"
+                        type="tel"
+                        inputMode="numeric"
+                        value={fieldVal}
+                        onChange={(e) => {
+                          setEditError(null);
+                          setFieldVal(e.target.value.replace(/[^\d+\s-]/g, ''));
+                        }}
+                        placeholder="8012345678"
+                        className="flex-1 h-11 bg-transparent px-3 text-sm text-[#111827] outline-none tabular-nums"
+                      />
+                    </div>
+                  ) : editField === 'accountNumber' ? (
+                    <input
+                      id="profile-edit-input"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={fieldVal}
+                      onChange={(e) => {
+                        setEditError(null);
+                        setFieldVal(normalizeAccountNumberInput(e.target.value));
+                      }}
+                      placeholder="10-digit account number"
+                      className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none tabular-nums"
+                    />
+                  ) : editField === 'dob' ? (
+                    <input
+                      id="profile-edit-input"
+                      type="date"
+                      max={new Date().toISOString().slice(0, 10)}
+                      value={fieldVal}
+                      onChange={(e) => {
+                        setEditError(null);
+                        setFieldVal(e.target.value);
+                      }}
+                      className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none tabular-nums"
+                    />
+                  ) : (
+                    <input
+                      id="profile-edit-input"
+                      type={editField === 'email' ? 'email' : 'text'}
+                      value={fieldVal}
+                      onChange={(e) => {
+                        setEditError(null);
+                        setFieldVal(e.target.value);
+                      }}
+                      placeholder={`Enter ${fieldLabelMap[editField].toLowerCase()}`}
+                      className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none"
+                    />
+                  )}
+
+                  {editError && (
+                    <p className="mt-2 text-xs text-rose-600 font-medium">
+                      {editError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="mt-4 w-full h-11 rounded-full bg-[#00B875] disabled:opacity-60 text-white font-bold text-sm hover:brightness-95 transition"
+                  >
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         )}
@@ -685,6 +933,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           <button
             type="button"
             onClick={() => {
+              setEditError(null);
               setEditField('password');
               setFieldVal('');
             }}
@@ -700,6 +949,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
           <button
             type="button"
             onClick={() => {
+              setEditError(null);
               setEditField('pin');
               setFieldVal('');
             }}
@@ -943,7 +1193,9 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(window.location.origin);
+                    void navigator.clipboard
+                      ?.writeText(window.location.origin)
+                      ?.catch(() => {});
                     notifyStatus('App URL copied.');
                     setShowApkModal(false);
                   }}
@@ -973,7 +1225,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
         </button>
       </div>
 
-      {editField && (
+      {(editField === 'pin' || editField === 'password') && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white border border-zinc-100 p-5 text-[#111827] shadow-xl">
             <div className="flex items-center justify-between mb-3">
@@ -984,7 +1236,11 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={() => setEditField(null)}
+                aria-label="Close security edit modal"
+                onClick={() => {
+                  setEditField(null);
+                  setEditError(null);
+                }}
                 className="p-1 rounded-full hover:bg-zinc-100 text-zinc-500"
               >
                 <X className="w-4 h-4" />
@@ -995,16 +1251,24 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
               inputMode="numeric"
               maxLength={editField === 'pin' ? 4 : 6}
               value={fieldVal}
-              onChange={(e) => setFieldVal(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => {
+                setEditError(null);
+                setFieldVal(e.target.value.replace(/\D/g, ''));
+              }}
               placeholder={editField === 'pin' ? 'Enter 4 digits' : 'Enter 6 digits'}
               className="w-full h-11 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus:border-[#00B875] px-3.5 text-sm text-[#111827] outline-none tabular-nums"
             />
+            {editError && (
+              <p className="mt-2 text-xs text-rose-600 font-medium">
+                {editError}
+              </p>
+            )}
             <button
               type="button"
               onClick={async () => {
                 const reqLen = editField === 'pin' ? 4 : 6;
                 if (fieldVal.length !== reqLen) {
-                  notifyStatus(`Must be exactly ${reqLen} digits.`);
+                  setEditError(`Must be exactly ${reqLen} digits.`);
                   return;
                 }
                 if (editField === 'pin') {
@@ -1013,6 +1277,7 @@ export const ProfileAndSettingsPages: React.FC<ProfileAndSettingsProps> = ({
                   await onUpdateProfile({...p, password6: fieldVal});
                 }
                 setEditField(null);
+                setEditError(null);
                 notifyStatus(
                   `${editField === 'pin' ? 'Payment PIN' : 'Login Password'} updated.`
                 );

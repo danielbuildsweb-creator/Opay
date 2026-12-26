@@ -140,6 +140,48 @@ export async function saveUserToDB(state: PersistedUserState): Promise<void> {
   }
 }
 
+export async function renameUserPhoneInDB(
+  oldPhone: string,
+  nextState: PersistedUserState
+): Promise<void> {
+  if (oldPhone === nextState.profile.phone) {
+    await saveUserToDB(nextState);
+    return;
+  }
+
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      void navigator.storage.persist().catch(() => {});
+    }
+    const db = await openDB();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_USERS, 'readwrite');
+      const store = tx.objectStore(STORE_USERS);
+      store.put(nextState);
+      store.delete(oldPhone);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
+    });
+  } catch {
+    const users = await getAllUsersFromDB();
+    const filtered = users.filter(
+      (u) =>
+        u?.profile?.phone !== oldPhone &&
+        u?.profile?.phone !== nextState.profile.phone
+    );
+    safeSetStorageItem(
+      'opay_idb_fallback_users',
+      JSON.stringify([nextState, ...filtered])
+    );
+  }
+
+  const prefs = readLocalPrefs();
+  if (prefs.activePhone === oldPhone) {
+    saveLocalPrefs({activePhone: nextState.profile.phone});
+  }
+}
+
 export async function ensureSeededDatabase(): Promise<{
   activeUser: PersistedUserState | null;
   allUsers: PersistedUserState[];

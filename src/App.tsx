@@ -16,6 +16,7 @@ import {
   ensureSeededDatabase,
   getLocalPrefs,
   getUserFromDB,
+  renameUserPhoneInDB,
   saveLocalPrefs,
   saveUserToDB,
 } from './storage/indexedDb';
@@ -56,7 +57,7 @@ import {TransactionsPage} from './pages/TransactionsPage';
 import {TransactionDetailsPage} from './pages/TransactionDetailsPage';
 import {ReceiptPage} from './pages/ReceiptPage';
 import {BillsPages} from './pages/BillsPages';
-import {MonnifyEnquiryPage} from './pages/MonnifyEnquiryPage';
+import {BankEnquiryPage} from './pages/BankEnquiryPage';
 import {ProfileAndSettingsPages} from './pages/ProfileAndSettingsPages';
 
 interface ActivePaymentDraft {
@@ -115,8 +116,8 @@ export default function App() {
           const view = params.get('view');
           const prefs = getLocalPrefs();
 
-          if (view === 'monnify-enquiry') {
-            setSubRoute('monnify-enquiry');
+          if (view === 'bank-enquiry') {
+            setSubRoute('bank-enquiry');
           }
           if (prefs.isAuthenticated && activeUser) {
             setIsAuthenticated(true);
@@ -157,6 +158,28 @@ export default function App() {
     });
     await saveUserToDB(next);
   }, []);
+
+  const handleUpdateProfile = useCallback(
+    async (profile: UserProfile) => {
+      if (!userState) return;
+      const oldPhone = userState.profile.phone;
+      const nextState: PersistedUserState = {...userState, profile};
+      if (profile.phone !== oldPhone) {
+        setUserState(nextState);
+        setAllUsers((prev) => {
+          const withoutOld = prev.filter(
+            (u) =>
+              u.profile.phone !== oldPhone && u.profile.phone !== profile.phone
+          );
+          return [nextState, ...withoutOld];
+        });
+        await renameUserPhoneInDB(oldPhone, nextState);
+        return;
+      }
+      await persistUser(nextState);
+    },
+    [userState, persistUser]
+  );
 
   const queueDashboardAlert = useCallback(
     (alert: Omit<PushAlertData, 'id'>) => {
@@ -448,8 +471,8 @@ export default function App() {
       );
     }
 
-    if (subRoute === 'monnify-enquiry') {
-      return <MonnifyEnquiryPage onBack={() => setSubRoute('none')} />;
+    if (subRoute === 'bank-enquiry') {
+      return <BankEnquiryPage onBack={() => setSubRoute('none')} />;
     }
 
     if (
@@ -511,10 +534,9 @@ export default function App() {
         <ProfileAndSettingsPages
           route={subRoute}
           userState={userState}
+          existingPhones={allUsers.map((u) => u.profile.phone)}
           onBack={() => setSubRoute('none')}
-          onUpdateProfile={async (profile: UserProfile) =>
-            persistUser({...userState, profile})
-          }
+          onUpdateProfile={handleUpdateProfile}
           onUpdateSettings={async (settings: AppSettings) => {
             saveLocalPrefs({darkMode: Boolean(settings.darkMode)});
             await persistUser({...userState, settings});

@@ -1,6 +1,19 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
+import {Capacitor} from '@capacitor/core';
 import {registerSW} from 'virtual:pwa-register';
+import '@fontsource/noto-sans/latin-400.css';
+import '@fontsource/noto-sans/latin-500.css';
+import '@fontsource/noto-sans/latin-600.css';
+import '@fontsource/noto-sans/latin-700.css';
+import '@fontsource/noto-sans/latin-800.css';
+import '@fontsource/noto-sans/latin-ext-400.css';
+import '@fontsource/noto-sans/latin-ext-500.css';
+import '@fontsource/noto-sans/latin-ext-600.css';
+import '@fontsource/noto-sans/latin-ext-700.css';
+import '@fontsource/noto-sans/latin-ext-800.css';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-600.css';
 import App from './App.tsx';
 import './index.css';
 
@@ -52,8 +65,8 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     inIframe = true;
   }
 
-  if (import.meta.env.DEV || inIframe) {
-    // Ensure preview iframes and dev servers never get stuck serving stale cached assets
+  if (import.meta.env.DEV || inIframe || Capacitor.isNativePlatform()) {
+    // Ensure preview iframes, dev servers, and Capacitor native shells never rely on stale SW caches
     navigator.serviceWorker
       .getRegistrations()
       .then((regs) => Promise.all(regs.map((r) => r.unregister())))

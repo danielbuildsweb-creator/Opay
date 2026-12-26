@@ -1,5 +1,5 @@
 import type {IncomingMessage, ServerResponse} from 'node:http';
-import {createMonnifyClient} from '../src/server/monnifyService.ts';
+import {createPaystackClient} from '../src/server/paystackService.ts';
 
 type ServerlessRequest = IncomingMessage & {
   query?: Record<string, string | string[] | undefined>;
@@ -11,7 +11,7 @@ type ServerlessResponse = ServerResponse & {
   json?: (body: unknown) => void;
 };
 
-const monnifyClient = createMonnifyClient();
+const paystackClient = createPaystackClient();
 
 function sendJson(res: ServerlessResponse, statusCode: number, payload: unknown) {
   res.setHeader('Cache-Control', 'no-store');
@@ -118,22 +118,22 @@ export default async function handler(
       opayOnly,
     });
 
-    const result = await monnifyClient.validateBankAccount(
+    const result = await paystackClient.validateBankAccount(
       accountNumber,
       bankCode,
       {opayOnly: opayOnly || !bankCode.trim()}
     );
 
-    const providerSource = result.provider ?? 'monnify';
+    const providerSource = result.provider ?? 'paystack';
 
-    console.error('[/api/resolve-account response]', {
+    console.log('[/api/resolve-account response]', {
       source: providerSource,
       ...(result.source ? {environment: result.source} : {}),
       ...(result.requestUrl ? {requestUrl: result.requestUrl} : {}),
       bankCode,
       accountNumber,
-      monnifyHttpStatus: result.httpStatus ?? result.status,
-      monnifyResponse: result.rawResponse ?? result,
+      paystackHttpStatus: result.httpStatus ?? result.status,
+      paystackResponse: result.rawResponse ?? result,
     });
 
     if (!result.ok || !result.data) {
@@ -141,13 +141,10 @@ export default async function handler(
         ok: false,
         source: providerSource,
         ...(result.source ? {environment: result.source} : {}),
-        code: result.code ?? 'MONNIFY_API_ERROR',
+        code: result.code ?? 'PAYSTACK_API_ERROR',
         httpStatus: result.httpStatus ?? result.status,
         ...(result.responseMessage
           ? {responseMessage: result.responseMessage}
-          : {}),
-        ...(result.monnifyResponseCode
-          ? {monnifyResponseCode: result.monnifyResponseCode}
           : {}),
         error: result.error ?? 'Account validation failed.',
       });

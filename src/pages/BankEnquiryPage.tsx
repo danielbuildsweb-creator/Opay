@@ -12,29 +12,27 @@ import {
   X,
 } from 'lucide-react';
 
-interface MonnifyBank {
+interface PaystackBank {
   code: string;
   name: string;
   logo?: string | null;
 }
 
-interface MonnifyValidatedAccount {
+interface PaystackValidatedAccount {
   accountName: string;
   accountNumber: string;
   bankCode: string;
   bankName: string;
 }
 
-interface MonnifyEnquiryPageProps {
+interface BankEnquiryPageProps {
   onBack: () => void;
 }
 
-export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
-  onBack,
-}) => {
-  const [banks, setBanks] = useState<MonnifyBank[]>([]);
+export const BankEnquiryPage: React.FC<BankEnquiryPageProps> = ({onBack}) => {
+  const [banks, setBanks] = useState<PaystackBank[]>([]);
   const [bankSource, setBankSource] = useState<
-    'monnify_sandbox' | 'monnify_live' | null
+    'paystack_test' | 'paystack_live' | null
   >(null);
   const [selectedBankCode, setSelectedBankCode] = useState<string>('');
   const [showBankPicker, setShowBankPicker] = useState(false);
@@ -45,7 +43,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
   const [loadingBanks, setLoadingBanks] = useState(true);
   const [banksError, setBanksError] = useState<string | null>(null);
   const [verifiedAccount, setVerifiedAccount] =
-    useState<MonnifyValidatedAccount | null>(null);
+    useState<PaystackValidatedAccount | null>(null);
   const [errorInfo, setErrorInfo] = useState<{
     code: string;
     httpStatus?: number;
@@ -62,31 +60,30 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
         const res = await fetch('/api/banks');
         const json = (await res.json()) as {
           ok?: boolean;
-          source?: 'monnify_sandbox' | 'monnify_live';
+          source?: 'paystack_test' | 'paystack_live';
           error?: string;
-          banks?: MonnifyBank[];
+          banks?: PaystackBank[];
         };
         if (!active) return;
         if (json.ok && Array.isArray(json.banks) && json.banks.length > 0) {
           setBanks(json.banks);
-          setBankSource(json.source ?? 'monnify_sandbox');
+          setBankSource(json.source ?? null);
           setBanksError(null);
           const defaultBank =
-            json.banks.find((b) => /moniepoint\s*microfinance/i.test(b.name)) ??
-            json.banks[0];
+            json.banks.find((b) => /moniepoint/i.test(b.name)) ?? json.banks[0];
           setSelectedBankCode(defaultBank.code);
         } else {
           setBanks([]);
           setSelectedBankCode('');
           setBanksError(
-            json.error || `Unable to load Monnify banks (HTTP ${res.status}).`
+            json.error || `Unable to load Paystack banks (HTTP ${res.status}).`
           );
         }
       } catch {
         if (!active) return;
         setBanks([]);
         setSelectedBankCode('');
-        setBanksError('Network error while loading bank list from Monnify.');
+        setBanksError('Network error while loading bank list from Paystack.');
       } finally {
         if (active) setLoadingBanks(false);
       }
@@ -110,96 +107,92 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
     );
   }, [banks, bankSearch]);
 
-  const runEnquiry = useCallback(
-    async (acct: string, bankCode: string) => {
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
+  const runEnquiry = useCallback(async (acct: string, bankCode: string) => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
 
-      if (!/^\d{10}$/.test(acct) || !bankCode) {
-        setVerifiedAccount(null);
-        setErrorInfo(null);
-        setLoading(false);
-        return;
-      }
-
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      setLoading(true);
+    if (!/^\d{10}$/.test(acct) || !bankCode) {
       setVerifiedAccount(null);
       setErrorInfo(null);
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const res = await fetch('/api/resolve-account', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({accountNumber: acct, bankCode}),
-          signal: controller.signal,
-        });
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-        const rawText = await res.text().catch(() => '');
-        let payload: {
-          ok?: boolean;
-          code?: string;
-          httpStatus?: number;
-          responseMessage?: string;
-          error?: string;
-          message?: string;
-          data?: MonnifyValidatedAccount;
-        } | null = null;
-        if (rawText) {
-          try {
-            payload = JSON.parse(rawText);
-          } catch {
-            payload = null;
-          }
-        }
+    setLoading(true);
+    setVerifiedAccount(null);
+    setErrorInfo(null);
 
-        if (controller.signal.aborted) return;
+    try {
+      const res = await fetch('/api/resolve-account', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({accountNumber: acct, bankCode}),
+        signal: controller.signal,
+      });
 
-        if (res.ok && payload?.ok === true && payload.data?.accountName) {
-          setVerifiedAccount(payload.data);
-          setErrorInfo(null);
-        } else {
-          setVerifiedAccount(null);
-          const fallbackText =
-            rawText && !rawText.trim().startsWith('<')
-              ? rawText.trim().slice(0, 200)
-              : '';
-          setErrorInfo({
-            code: payload?.code ?? `HTTP_${res.status}`,
-            httpStatus: payload?.httpStatus ?? res.status,
-            responseMessage: payload?.responseMessage,
-            message:
-              (typeof payload?.error === 'string' && payload.error.trim()) ||
-              (typeof payload?.responseMessage === 'string' &&
-                payload.responseMessage.trim()) ||
-              (typeof payload?.message === 'string' && payload.message.trim()) ||
-              fallbackText ||
-              `Account enquiry failed (HTTP ${res.status}).`,
-          });
-        }
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        const isAbort = err instanceof Error && err.name === 'AbortError';
-        if (!isAbort) {
-          setVerifiedAccount(null);
-          setErrorInfo({
-            code: 'NETWORK_ERROR',
-            message: 'Network error, try again.',
-          });
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
+      const rawText = await res.text().catch(() => '');
+      let payload: {
+        ok?: boolean;
+        code?: string;
+        httpStatus?: number;
+        responseMessage?: string;
+        error?: string;
+        message?: string;
+        data?: PaystackValidatedAccount;
+      } | null = null;
+      if (rawText) {
+        try {
+          payload = JSON.parse(rawText);
+        } catch {
+          payload = null;
         }
       }
-    },
-    []
-  );
 
-  // Trigger account verification automatically when 10-digit account number is complete
+      if (controller.signal.aborted) return;
+
+      if (res.ok && payload?.ok === true && payload.data?.accountName) {
+        setVerifiedAccount(payload.data);
+        setErrorInfo(null);
+      } else {
+        setVerifiedAccount(null);
+        const fallbackText =
+          rawText && !rawText.trim().startsWith('<')
+            ? rawText.trim().slice(0, 200)
+            : '';
+        setErrorInfo({
+          code: payload?.code ?? `HTTP_${res.status}`,
+          httpStatus: payload?.httpStatus ?? res.status,
+          responseMessage: payload?.responseMessage,
+          message:
+            (typeof payload?.error === 'string' && payload.error.trim()) ||
+            (typeof payload?.responseMessage === 'string' &&
+              payload.responseMessage.trim()) ||
+            (typeof payload?.message === 'string' && payload.message.trim()) ||
+            fallbackText ||
+            `Account enquiry failed (HTTP ${res.status}).`,
+        });
+      }
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+      if (!isAbort) {
+        setVerifiedAccount(null);
+        setErrorInfo({
+          code: 'PAYSTACK_NETWORK_ERROR',
+          message: 'Network error, try again.',
+        });
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (accountNumber.length !== 10 || !selectedBankCode) {
       if (abortRef.current) abortRef.current.abort();
@@ -231,7 +224,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
         </button>
         <h1 className="text-base font-bold">Account Name Enquiry</h1>
         <span className="rounded-full bg-[#E7FBF2] border border-[#00B875]/30 px-2 py-0.5 text-[10px] font-bold text-[#008A54]">
-          SANDBOX
+          {bankSource === 'paystack_live' ? 'LIVE' : 'PAYSTACK'}
         </span>
       </header>
 
@@ -239,35 +232,30 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
         <div className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/25 p-3.5 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-[#00B875] shrink-0 mt-0.5" />
           <p className="text-xs text-[#0B5D3E] leading-relaxed">
-            Live read-only bank account lookup powered by Monnify Sandbox API (
+            Live read-only bank account lookup powered by Paystack API (
             <code className="text-[11px] text-[#008A54] font-semibold">
-              /api/v2/disbursements/account/validate
+              /bank/resolve
             </code>
             ). No transfers or payouts are initiated.
           </p>
         </div>
 
-        {/* Bank Selection & 10-Digit Account Input */}
         <div className="rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.04)] p-4 space-y-4">
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
-                htmlFor="monnify-bank-trigger"
+                htmlFor="bank-enquiry-trigger"
                 className="text-xs font-semibold text-zinc-600"
               >
-                Select Bank (Monnify Bank Code)
+                Select Bank (Paystack Bank Code)
               </label>
               <span className="text-[10px] text-zinc-400">
-                {loadingBanks
-                  ? 'Loading banks...'
-                  : bankSource === 'monnify_live'
-                    ? `${banks.length} Live banks`
-                    : `${banks.length} Monnify banks`}
+                {loadingBanks ? 'Loading banks...' : `${banks.length} Paystack banks`}
               </span>
             </div>
 
             <button
-              id="monnify-bank-trigger"
+              id="bank-enquiry-trigger"
               type="button"
               disabled={loadingBanks || banks.length === 0}
               onClick={() => setShowBankPicker(true)}
@@ -280,11 +268,13 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#111827] truncate">
                     {loadingBanks
-                      ? 'Loading Monnify banks...'
+                      ? 'Loading banks...'
                       : selectedBank?.name ?? 'Unavailable'}
                   </p>
                   <p className="text-[11px] text-zinc-500 tabular-nums">
-                    {selectedBank ? `Bank Code: ${selectedBank.code}` : banksError ?? 'No bank selected'}
+                    {selectedBank
+                      ? `Bank Code: ${selectedBank.code}`
+                      : banksError ?? 'No bank selected'}
                   </p>
                 </div>
               </div>
@@ -295,7 +285,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
-                htmlFor="monnify-account-number"
+                htmlFor="bank-enquiry-account-number"
                 className="text-xs font-semibold text-zinc-600"
               >
                 10-Digit Account Number
@@ -307,11 +297,11 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
 
             <div className="flex items-center gap-2 rounded-xl bg-[#F4F5F7] border border-zinc-200 focus-within:border-[#00B875] px-3.5 h-12 transition">
               <input
-                id="monnify-account-number"
+                id="bank-enquiry-account-number"
                 type="text"
                 inputMode="numeric"
                 maxLength={10}
-                aria-label="Monnify 10-digit account number"
+                aria-label="10-digit account number"
                 value={accountNumber}
                 onChange={(e) =>
                   setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))
@@ -323,7 +313,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setAccountNumber('')}
-                  aria-label="Clear Monnify account number"
+                  aria-label="Clear account number"
                   className="w-5 h-5 rounded-full bg-zinc-300 hover:bg-zinc-400 text-white flex items-center justify-center shrink-0"
                 >
                   <X className="w-3 h-3" />
@@ -354,13 +344,12 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
             ) : (
               <>
                 <RefreshCw className="w-4 h-4" />
-                <span>Verify with Monnify Sandbox</span>
+                <span>Verify Account</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Loading State Indicator */}
         {loading && (
           <div
             role="status"
@@ -370,7 +359,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
             <Loader2 className="w-5 h-5 text-[#00B875] animate-spin shrink-0" />
             <div>
               <p className="text-xs font-bold text-[#111827]">
-                Querying Monnify Sandbox...
+                Querying Paystack...
               </p>
               <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
                 Validating {accountNumber} with bank code {selectedBankCode}
@@ -379,17 +368,16 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           </div>
         )}
 
-        {/* Verified Account Details */}
         {!loading && verifiedAccount && (
           <div
             role="region"
-            aria-label="Verified Monnify Account Details"
+            aria-label="Verified Account Details"
             className="rounded-2xl bg-[#E7FBF2] border border-[#00B875]/40 p-4 space-y-3"
           >
             <div className="flex items-center gap-2 text-[#008A54]">
               <CheckCircle2 className="w-5 h-5 shrink-0" />
               <span className="text-xs font-extrabold uppercase tracking-wider">
-                Account Verified (Monnify Sandbox)
+                Account Verified
               </span>
             </div>
 
@@ -422,7 +410,6 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
           </div>
         )}
 
-        {/* Explicit Error Banner */}
         {!loading && errorInfo && (
           <div
             role="alert"
@@ -442,12 +429,11 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
         )}
       </div>
 
-      {/* Monnify Supported Bank Selection Modal */}
       {showBankPicker && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Select Monnify Bank"
+          aria-label="Select Bank"
           className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center"
         >
           <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 text-[#111827] max-h-[80vh] flex flex-col shadow-2xl">
@@ -470,7 +456,7 @@ export const MonnifyEnquiryPage: React.FC<MonnifyEnquiryPageProps> = ({
                 value={bankSearch}
                 onChange={(e) => setBankSearch(e.target.value)}
                 placeholder="Search bank name or code..."
-                aria-label="Search Monnify banks"
+                aria-label="Search Paystack banks"
                 className="w-full bg-transparent text-sm text-[#111827] outline-none"
               />
             </div>

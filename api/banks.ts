@@ -1,5 +1,5 @@
 import type {IncomingMessage, ServerResponse} from 'node:http';
-import {createMonnifyClient} from '../src/server/monnifyService.ts';
+import {createPaystackClient} from '../src/server/paystackService.ts';
 
 type ServerlessRequest = IncomingMessage & {
   query?: Record<string, string | string[] | undefined>;
@@ -10,7 +10,7 @@ type ServerlessResponse = ServerResponse & {
   json?: (body: unknown) => void;
 };
 
-const monnifyClient = createMonnifyClient();
+const paystackClient = createPaystackClient();
 
 function sendJson(res: ServerlessResponse, statusCode: number, payload: unknown) {
   res.setHeader('Cache-Control', 'no-store');
@@ -41,7 +41,7 @@ export default async function handler(
   }
 
   try {
-    const result = await monnifyClient.getBanks();
+    const result = await paystackClient.getBanks();
     sendJson(res, result.status, {
       ok: result.ok,
       ...(result.source ? {source: result.source} : {}),

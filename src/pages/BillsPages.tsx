@@ -1,5 +1,6 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
@@ -8,8 +9,10 @@ import {
   FileText,
   Flame,
   Landmark,
+  Loader2,
   PiggyBank,
   QrCode,
+  RefreshCw,
   Search,
   ShieldCheck,
   Smartphone,
@@ -124,37 +127,17 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   const [qrMerchantCode, setQrMerchantCode] = useState('OPAY-MERCHANT-SOEASY-5153');
   const [qrAmount, setQrAmount] = useState('1500');
 
-  // Add Money state
-  const popularBanks = useMemo(
-    () =>
-      [
-        {code: '50515', name: 'Moniepoint Microfinance Bank'},
-        {code: '999992', name: 'OPay'},
-        {code: '044', name: 'Access Bank'},
-        {code: '50211', name: 'Kuda Bank'},
-        {code: '999991', name: 'PalmPay'},
-        {code: '058', name: 'Guaranty Trust Bank'},
-        {code: '057', name: 'Zenith Bank'},
-        {code: '033', name: 'United Bank for Africa'},
-        {code: '011', name: 'First Bank of Nigeria'},
-        {code: '070', name: 'Fidelity Bank'},
-        {code: '035', name: 'Wema Bank'},
-        {code: '232', name: 'Sterling Bank'},
-      ].map((b) => ({
-        ...b,
-        logo: resolveKnownBankLogo(b.name, b.code),
-      })),
-    []
-  );
-
+  // Add Money state (bank list loaded dynamically from Paystack via /api/banks)
   const [addBanks, setAddBanks] = useState<
     Array<{code: string; name: string; logo?: string | null}>
-  >(popularBanks);
+  >([]);
+  const [addBanksLoading, setAddBanksLoading] = useState(false);
+  const [addBanksError, setAddBanksError] = useState<string | null>(null);
   const [selectedAddBank, setSelectedAddBank] = useState<{
     code: string;
     name: string;
     logo?: string | null;
-  }>(popularBanks[0]);
+  } | null>(null);
   const [addBankPickerOpen, setAddBankPickerOpen] = useState(false);
   const [addBankSearch, setAddBankSearch] = useState('');
   const [addSenderName, setAddSenderName] = useState(userState.profile.fullName);
@@ -163,42 +146,55 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   const [lastCreditTx, setLastCreditTx] = useState<TransactionRecord | null>(null);
   const [isCrediting, setIsCrediting] = useState(false);
 
+  const loadAddMoneyBanks = useCallback(async () => {
+    setAddBanksLoading(true);
+    setAddBanksError(null);
+    try {
+      const res = await fetch('/api/banks');
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        banks?: Array<{code: string; name: string; logo?: string | null}>;
+      } | null;
+
+      if (!res.ok || !payload?.ok || !Array.isArray(payload.banks) || payload.banks.length === 0) {
+        setAddBanks([]);
+        setSelectedAddBank(null);
+        setAddBanksError(
+          payload?.error || `Unable to load banks from Paystack (HTTP ${res.status}).`
+        );
+        return;
+      }
+
+      const enriched = payload.banks.map((b) => ({
+        code: b.code,
+        name: b.name,
+        logo: b.logo ?? resolveKnownBankLogo(b.name, b.code),
+      }));
+      setAddBanks(enriched);
+      setSelectedAddBank((prev) => {
+        if (prev) {
+          const match = enriched.find((b) => b.code === prev.code);
+          if (match) return match;
+        }
+        return (
+          enriched.find((b) => /moniepoint/i.test(b.name)) ??
+          enriched[0]
+        );
+      });
+    } catch {
+      setAddBanks([]);
+      setSelectedAddBank(null);
+      setAddBanksError('Network error while loading bank list.');
+    } finally {
+      setAddBanksLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (route !== 'add-money') return;
-    let active = true;
-    fetch('/api/banks')
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          payload: {
-            ok?: boolean;
-            banks?: Array<{code: string; name: string; logo?: string | null}>;
-          } | null
-        ) => {
-          if (!active || !payload?.ok || !Array.isArray(payload.banks) || payload.banks.length === 0) {
-            return;
-          }
-          const enriched = payload.banks.map((b) => ({
-            code: b.code,
-            name: b.name,
-            logo: b.logo ?? resolveKnownBankLogo(b.name, b.code),
-          }));
-          setAddBanks(enriched);
-          setSelectedAddBank((prev) => {
-            const match =
-              enriched.find((b) => b.name.toLowerCase() === prev.name.toLowerCase()) ??
-              enriched.find((b) => /moniepoint/i.test(b.name));
-            return match ?? prev;
-          });
-        }
-      )
-      .catch(() => {
-        // Keep popularBanks fallback offline
-      });
-    return () => {
-      active = false;
-    };
-  }, [route]);
+    void loadAddMoneyBanks();
+  }, [route, loadAddMoneyBanks]);
 
   // Savings Bucket state
   const [savDir, setSavDir] = useState<'deposit' | 'withdraw'>('deposit');
@@ -973,7 +969,8 @@ export const BillsPages: React.FC<BillsPageProps> = ({
   if (route === 'add-money') {
     const amtNum = Number(addAmount || '0');
     const cleanSender = addSenderName.trim();
-    const canSubmitCredit = amtNum > 0 && cleanSender.length >= 2 && !isCrediting;
+    const canSubmitCredit =
+      Boolean(selectedAddBank) && amtNum > 0 && cleanSender.length >= 2 && !isCrediting;
     const filteredAddBanks = addBanks.filter((b) =>
       b.name.toLowerCase().includes(addBankSearch.trim().toLowerCase())
     );
@@ -1021,59 +1018,92 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setAddBankSearch('');
-                  setAddBankPickerOpen(true);
+                  if (addBanks.length > 0) {
+                    setAddBankSearch('');
+                    setAddBankPickerOpen(true);
+                  } else {
+                    void loadAddMoneyBanks();
+                  }
                 }}
                 className="w-full h-12 rounded-xl bg-[#F4F5F7] border border-zinc-200 hover:border-[#00B875] px-3 flex items-center justify-between gap-2.5 text-left transition"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <BankAvatarBadge
-                    bankName={selectedAddBank.name}
-                    logo={selectedAddBank.logo}
-                    singleLetterFallback
-                    size={28}
-                  />
-                  <span className="text-sm font-semibold text-[#111827] truncate">
-                    {selectedAddBank.name}
+                {addBanksLoading ? (
+                  <div className="flex items-center gap-2.5 text-zinc-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#00B875]" />
+                    <span className="text-sm font-medium">Loading banks...</span>
+                  </div>
+                ) : selectedAddBank ? (
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <BankAvatarBadge
+                      bankName={selectedAddBank.name}
+                      logo={selectedAddBank.logo}
+                      singleLetterFallback
+                      size={28}
+                    />
+                    <span className="text-sm font-semibold text-[#111827] truncate">
+                      {selectedAddBank.name}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-sm font-semibold text-zinc-500">
+                    Select Bank
                   </span>
-                </div>
+                )}
                 <ChevronDown className="w-4 h-4 text-zinc-400 shrink-0" />
               </button>
 
+              {addBanksError && (
+                <div
+                  role="alert"
+                  className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold bg-rose-50 text-rose-700"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="leading-snug">{addBanksError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void loadAddMoneyBanks()}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 border border-rose-200"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    Retry
+                  </button>
+                </div>
+              )}
+
               {/* Quick Bank Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-                {[
-                  'Moniepoint Microfinance Bank',
-                  'OPay',
-                  'Access Bank',
-                  'Kuda Bank',
-                  'PalmPay',
-                ].map((quickName) => {
-                  const found =
-                    addBanks.find(
-                      (b) => b.name.toLowerCase() === quickName.toLowerCase()
-                    ) ??
-                    addBanks.find((b) =>
-                      b.name.toLowerCase().includes(quickName.split(' ')[0].toLowerCase())
+              {addBanks.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  {[
+                    'Moniepoint',
+                    'OPay',
+                    'Access Bank',
+                    'Kuda',
+                    'PalmPay',
+                  ].map((quickKeyword) => {
+                    const found = addBanks.find((b) =>
+                      b.name.toLowerCase().includes(quickKeyword.toLowerCase())
                     );
-                  if (!found) return null;
-                  const active = found.name === selectedAddBank.name;
-                  return (
-                    <button
-                      key={quickName}
-                      type="button"
-                      onClick={() => setSelectedAddBank(found)}
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
-                        active
-                          ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
-                          : 'bg-[#F4F5F7] text-zinc-600 border-transparent'
-                      }`}
-                    >
-                      {quickName.replace(' Microfinance Bank', ' MFB').replace(' Bank', '')}
-                    </button>
-                  );
-                })}
-              </div>
+                    if (!found) return null;
+                    const active = found.code === selectedAddBank?.code;
+                    return (
+                      <button
+                        key={quickKeyword}
+                        type="button"
+                        onClick={() => setSelectedAddBank(found)}
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                          active
+                            ? 'bg-[#E7FBF2] text-[#00A86B] border-[#00B875]'
+                            : 'bg-[#F4F5F7] text-zinc-600 border-transparent'
+                        }`}
+                      >
+                        {quickKeyword}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Sender Name */}
@@ -1132,6 +1162,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
               type="button"
               disabled={!canSubmitCredit}
               onClick={async () => {
+                if (!selectedAddBank) return;
                 setIsCrediting(true);
                 setAddFeedback(null);
                 try {
@@ -1263,7 +1294,7 @@ export const BillsPages: React.FC<BillsPageProps> = ({
 
               <div className="flex-1 overflow-y-auto divide-y divide-zinc-100">
                 {filteredAddBanks.map((bank) => {
-                  const isSelected = bank.name === selectedAddBank.name;
+                  const isSelected = bank.code === selectedAddBank?.code;
                   return (
                     <button
                       key={`${bank.code}-${bank.name}`}

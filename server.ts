@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createMonnifyClient} from './src/server/monnifyService.ts';
+import {createPaystackClient} from './src/server/paystackService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,7 +13,7 @@ async function startServer() {
   const app = express();
   app.use(express.json({limit: '64kb'}));
 
-  const monnifyClient = createMonnifyClient();
+  const paystackClient = createPaystackClient();
 
   app.get('/api/health', (_req, res) => {
     res.json({ok: true});
@@ -86,7 +86,7 @@ async function startServer() {
   });
 
   const handleBanks = async (_req: express.Request, res: express.Response) => {
-    const result = await monnifyClient.getBanks();
+    const result = await paystackClient.getBanks();
     res.setHeader('Cache-Control', 'no-store');
     res.status(result.status).json({
       ok: result.ok,
@@ -179,22 +179,22 @@ async function startServer() {
         : String(req.query?.opay ?? '').toLowerCase() === 'true' ||
           String(req.query?.opayOnly ?? '').toLowerCase() === 'true';
 
-    const result = await monnifyClient.validateBankAccount(
+    const result = await paystackClient.validateBankAccount(
       accountNumber,
       bankCode,
       {opayOnly: opayOnly || !bankCode.trim()}
     );
 
-    const providerSource = result.provider ?? 'monnify';
+    const providerSource = result.provider ?? 'paystack';
 
-    console.error('[/api/resolve-account]', {
+    console.log('[/api/resolve-account]', {
       source: providerSource,
       ...(result.source ? {environment: result.source} : {}),
       ...(result.requestUrl ? {requestUrl: result.requestUrl} : {}),
       bankCode,
       accountNumber,
-      monnifyHttpStatus: result.httpStatus ?? result.status,
-      monnifyResponse: result.rawResponse ?? result,
+      paystackHttpStatus: result.httpStatus ?? result.status,
+      paystackResponse: result.rawResponse ?? result,
     });
 
     res.setHeader('Cache-Control', 'no-store');
@@ -203,13 +203,10 @@ async function startServer() {
         ok: false,
         source: providerSource,
         ...(result.source ? {environment: result.source} : {}),
-        code: result.code ?? 'MONNIFY_API_ERROR',
+        code: result.code ?? 'PAYSTACK_API_ERROR',
         httpStatus: result.httpStatus ?? result.status,
         ...(result.responseMessage
           ? {responseMessage: result.responseMessage}
-          : {}),
-        ...(result.monnifyResponseCode
-          ? {monnifyResponseCode: result.monnifyResponseCode}
           : {}),
         error: result.error ?? 'Account validation failed.',
       });

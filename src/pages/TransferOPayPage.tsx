@@ -62,7 +62,7 @@ export const TransferOPayPage: React.FC<TransferOPayPageProps> = ({
   const [showKeypad, setShowKeypad] = useState(true);
   const [amountError, setAmountError] = useState<string | null>(null);
 
-  // Fetch OPay bank code dynamically discovered from Monnify GET /api/v1/banks
+  // Fetch OPay bank code dynamically discovered from Paystack GET /bank
   useEffect(() => {
     let active = true;
     (async () => {

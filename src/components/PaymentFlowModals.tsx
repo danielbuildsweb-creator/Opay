@@ -568,7 +568,7 @@ export const PaymentFlowModals: React.FC<PaymentSheetProps> = ({
               </p>
             ) : (
               <p className="mt-3 text-center text-[11px] text-zinc-500">
-                Payment PIN: <strong className="text-[#111827]">{userState.profile.pin4}</strong>
+                Enter your 4-digit Payment PIN to authorize payment.
               </p>
             )}
 
